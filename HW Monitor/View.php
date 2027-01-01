@@ -19,6 +19,7 @@ trait HWView
         $this->RegisterPropertyString('SSHUser', 'hwmonitor');
         $this->RegisterPropertyInteger('SSHPort', 22);
         $this->RegisterPropertyString('SSHKey', '');
+        $this->RegisterPropertyString('SSHHostKey', '');
         $this->RegisterPropertyString('KnownHosts', '');
         $this->RegisterPropertyInteger('ChartMinutes',60);
         $this->RegisterPropertyString('SSHCharts','[]');

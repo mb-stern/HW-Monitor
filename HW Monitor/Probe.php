@@ -2,7 +2,7 @@
 
 trait HWProbe
 {
-    private function probeCommand(string $mode): array
+    private function probeCommand(string $mode, string $pinFile = ''): array
     {
         $windows = PHP_OS_FAMILY === 'Windows';
         if (!in_array($mode,['windows','linux'],true)) {
@@ -54,7 +54,7 @@ SH;
             || !preg_match('/^[a-z0-9_][a-z0-9_.-]*$/iD', $user) || $port < 1 || $port > 65535) {
             throw new RuntimeException('Host, Benutzer oder Port prüfen');
         }
-        foreach ([$key, $known] as $path) {
+        foreach (($pinFile==='' ? [$key,$known] : [$key]) as $path) {
             if (!preg_match('~^(?:[a-zA-Z]:[\\\\/]|/)[a-zA-Z0-9_.\\\\/-]+$~D', $path)
                 || !is_file($path)) {
                 throw new RuntimeException('SSH-Dateipfade und Leserechte prüfen');
@@ -63,13 +63,33 @@ SH;
         return [$windows ? 'C:/Windows/System32/OpenSSH/ssh.exe' : '/usr/bin/ssh',
             '-F', 'none', '-T', '-n', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
             '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5',
-            '-o', 'UserKnownHostsFile=' . str_replace('\\', '/', $known),
+            ...($pinFile!=='' ? ['-o','GlobalKnownHostsFile=none','-o','HostKeyAlgorithms=ssh-ed25519'] : []),
+            '-o', 'UserKnownHostsFile="' . str_replace('\\', '/', $pinFile ?: $known) . '"',
             '-p', (string)$port, '-i', $key, $user . '@' . $host, $cmd];
     }
 
     private function readProbe(string $mode): array
     {
-        $args = $this->probeCommand($mode);
+        $pin = $this->ReadPropertyString('SSHHostKey');
+        if ($pin==='') { return $this->runProbe($this->probeCommand($mode)); }
+        $ip = trim($this->ReadPropertyString('IPAddress'));
+        if (!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4) || $this->ReadPropertyInteger('SSHPort')!==22
+            || !preg_match('~^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-P][a-zA-Z0-9+/]{42}$~D',$pin)) {
+            throw new RuntimeException('SSH-Anmeldung prüfen');
+        }
+        $file = tempnam(sys_get_temp_dir(),'hwm');
+        if (!$file) { throw new RuntimeException('Temporäres Verzeichnis prüfen'); }
+        try {
+            $line = $ip.' '.$pin."\n";
+            if (file_put_contents($file,$line)!==strlen($line)) { throw new RuntimeException('Hostschlüssel nicht verfügbar'); }
+            return $this->runProbe($this->probeCommand($mode,$file));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    private function runProbe(array $args): array
+    {
         if (!function_exists('proc_open') || !is_file($args[0])) {
             throw new RuntimeException('proc_open oder Programm fehlt');
         }

@@ -2,6 +2,16 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
+## Windows-PC direkt bei Symcon anmelden · Build 10
+
+1. Im **HW Monitor Configurator** auf **Windows-PC hinzufügen** mit der LAN-Adresse des Symcon-Servers klicken. Bei mehreren Adressen die vom PC erreichbare auswählen. Fehlt der Knopf, das SSH-Schlüsselpaar einmalig auf dem Server mit der Rolle **Server** vorbereiten. Ein vorhandenes Paar aus `nas` und `nas.pub` kann weiterverwendet werden. Der Symcon-Dienst braucht Zugriff darauf und einen OpenSSH-Client.
+2. Die persönliche Datei **HWMonitor-PC.ps1** auf dem neuen Windows-PC in der 64-Bit Windows PowerShell ISE als Administrator öffnen, prüfen und **F5** drücken. Sie richtet OpenSSH mit automatischem Start sowie das Konto `hwmonitor` für die Messung ein. Die Serveradresse und der öffentliche Schlüssel sind bereits eingetragen.
+3. Nach der Bestätigung im Konfigurator **Aktualisieren**, PC-Namen und IP prüfen und **Erstellen** wählen. Die Anmeldung bleibt bis zu einer Stunde oder bis zum Neustart sichtbar. Erst nach dem Erstellen fragt Symcon die Messwerte per SSH ab. Bestehende Instanzen werden nicht überschrieben.
+
+Die Datei ist persönlich. Nur der neueste Download pro Konfigurator ist einmalig 15 Minuten gültig. Anschließend löschen. Bei Ablauf neu herunterladen. Die normale GitHub-Datei ist für die manuelle Einrichtung.
+
+Nur im vertrauenswürdigen LAN verwenden. Der PC sendet einmalig Name, IPv4-Adresse und öffentlichen SSH-Hostschlüssel per HTTP an Symcon (TCP 3777). Anfrage und Bestätigung sind mit HMAC-SHA256 authentifiziert, die Angaben sind im LAN lesbar. Der private Schlüssel bleibt auf dem Server. Keine Portweiterleitung ins Internet einrichten. Für Messungen muss Symcon den PC über TCP 22 erreichen. Möglichst feste Adressen verwenden. Die Instanz prüft den gespeicherten Hostschlüssel bei jeder Abfrage. Bei abweichenden Ports, Benutzern oder Linux-Zielen die manuelle Anleitung verwenden.
+
 ## Dieser Symcon-Server · Windows und Linux
 
 Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen. Kein SSH, kein Libre, keine PowerShell, kein Shell-Prozess. Die Installationsskripte sind nur für die separate SSH-Betriebsart erforderlich.
@@ -69,10 +79,10 @@ Im Konfigurator unter **Rechner vorbereiten – Anleitung** das passende Skript 
 ## In drei Schritten zum ersten Rechner
 
 1. Den **HW Monitor Configurator** öffnen. Den Symcon-Server kannst du direkt auswählen und erstellen. Bestehende Libre- und SSH-Instanzen werden mit ihrer bisherigen ID angezeigt.
-2. Für einen weiteren Rechner **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](docs/setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
+2. Für Windows den Schnellstart oben verwenden. Für die manuelle Einrichtung **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](docs/setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
 3. Im Konfigurator **Aktualisieren**, den vorbereiteten Rechner auswählen und erstellen. Für die gemeinsame Übersicht **Gemeinsame HTML-Kachel** aufklappen und **Alle Rechner** erstellen.
 
-Symcon startet die Abfragen selbst, standardmäßig alle 30 Sekunden. Für eine sofortige Messung in der Rechnerinstanz **Jetzt aktualisieren** drücken. Die Schaltfläche **Aktualisieren** im Konfigurator liest die Liste und die letzten Messergebnisse neu ein. Die Zielrechner antworten auf Anfragen. Sie müssen keine Daten eigenständig senden.
+Symcon startet die Abfragen selbst, standardmäßig alle 30 Sekunden. Für eine sofortige Messung in der Rechnerinstanz **Jetzt aktualisieren** drücken. Die Schaltfläche **Aktualisieren** im Konfigurator liest die Liste und die letzten Messergebnisse neu ein. Die Zielrechner antworten auf Anfragen. Nur der Windows-Schnellstart sendet eine einmalige Anmeldung.
 
 ### Welche Geräte erscheinen?
 

@@ -1,6 +1,11 @@
 <?php
 class IPSModuleStrict
 {
+    public int $InstanceID=12345;
+    public array $buffers=[];
+    public function RegisterHook($path){return $path==='hwmonitor-12345';}
+    public function SetBuffer($name,$value){$this->buffers[$name]=$value;}
+    public function GetBuffer($name){return $this->buffers[$name] ?? '';}
     public array $props = [];
     public function Create(): void {}
     public function RegisterPropertyBoolean($k,$v){$this->props[$k]=$v;}
@@ -57,7 +62,7 @@ try {
 } finally { unlink($file); }
 echo "Configurator OK\n";
 
-$buttons = $form['elements'][1]['items'];
+$buttons = $form['elements'][2]['items'];
 assert(array_column($buttons,'download') === ['HWMonitor.ps1','hwmonitor.sh']);
 assert(!str_contains(json_encode($buttons), 'ProgramData'));
 assert($m->SetupDownload('../README.md') === 'Unbekannte Datei.');
@@ -66,3 +71,43 @@ foreach ($hashes as $name=>$sha) {
     assert(hash_file('sha256',__DIR__.'/../docs/setup/'.$name)===$sha);
 }
 echo "Downloads OK\n";
+
+function Sys_GetNetworkInfo(){return [['IP'=>'192.168.1.1'],['IP'=>'127.0.0.1']];}
+class TestEnrollment extends HWMonitorConfigurator {
+    public function SetupDownload(string $filename): string {
+        return 'data:text/plain;base64,'.base64_encode(file_get_contents(__DIR__.'/../docs/setup/'.$filename));
+    }
+}
+$device=new TestEnrollment();
+$device->Create();
+$temp=tempnam(__DIR__,'hw');
+try {
+    $device->props['KeyPath']=$temp;
+    $pub='ssh-ed25519 '.base64_encode(pack('N',11).'ssh-ed25519'.pack('N',32).random_bytes(32));
+    file_put_contents($temp.'.pub',$pub.' user@server');
+    assert(formFor($device)['elements'][2]['download']==='HWMonitor-PC.ps1');
+    $script=base64_decode(explode(',',$device->WindowsSetup('192.168.1.1'),2)[1]);
+    assert(str_contains($script,$pub) && !str_contains($script,'user@server'));
+    assert(str_contains($script,'http://192.168.1.1:3777/hook/hwmonitor-12345'));
+    assert(!str_contains($script,'# HW_PAIR'));
+    if (getenv('HW_TEST_PS')) {file_put_contents(getenv('HW_TEST_PS'),$script);}
+    $invite=json_decode($device->GetBuffer('Invite'),true);
+    $method=new ReflectionMethod($device,'enroll');
+    $ip='192.168.1.18';
+    $message="$ip|DELL|$pub";
+    $sign=fn($text)=>base64_encode(hash_hmac('sha256',$text,$invite['secret'],true));
+    $payload=['ip'=>$ip,'name'=>'DELL','hostkey'=>$pub,'mac'=>$sign($message)];
+    assert($method->invoke($device,$payload,'192.168.1.2')==='');
+    assert($method->invoke($device,['mac'=>'wrong']+$payload,$ip)==='');
+    $device->SetBuffer('Invite',json_encode(['expires'=>1]+$invite));
+    assert($method->invoke($device,$payload,$ip)==='');
+    $device->SetBuffer('Invite',json_encode($invite));
+    assert($method->invoke($device,$payload,$ip)===$sign('ok|'.$message));
+    assert($method->invoke($device,$payload,$ip)==='');
+    $rows=formFor($device)['actions'][0]['values'];
+    $pc=end($rows);
+    assert($pc['name']==='DELL' && $pc['instanceID']===0 && $pc['create']['configuration']['SSHHostKey']===$pub);
+    $device->props['Ignore']=$ip;
+    assert(count(formFor($device)['actions'][0]['values'])===count($rows)-1);
+} finally {unlink($temp);unlink($temp.'.pub');}
+echo "Enrollment OK\n";

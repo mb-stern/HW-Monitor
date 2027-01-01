@@ -87,7 +87,13 @@ class HWMonitor extends IPSModuleStrict
                 $fields[]=['type'=>'NumberSpinner','name'=>'Port','caption'=>'HTTP-Port','minimum'=>1,'maximum'=>65535];
             } else {
                 $fields[]=['type'=>'NumberSpinner','name'=>'SSHPort','caption'=>'SSH-Port','minimum'=>1,'maximum'=>65535];
-                foreach (['SSHUser'=>'Benutzer','SSHKey'=>'Privater Schlüssel','KnownHosts'=>'known_hosts'] as $name=>$caption) {
+                $access=['SSHUser'=>'Benutzer','SSHKey'=>'Privater Schlüssel'];
+                if ($this->ReadPropertyString('SSHHostKey')==='') {
+                    $access['KnownHosts']='known_hosts';
+                } else {
+                    $fields[]=['type'=>'Label','caption'=>'SSH-Hostschlüssel bei der Anmeldung gespeichert'];
+                }
+                foreach ($access as $name=>$caption) {
                     $fields[]=['type'=>'ValidationTextBox','name'=>$name,'caption'=>$caption];
                 }
             }

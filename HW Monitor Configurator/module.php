@@ -2,9 +2,11 @@
 
 require_once __DIR__.'/Inventory.php';
 
+require_once __DIR__.'/Enrollment.php';
+
 class HWMonitorConfigurator extends IPSModuleStrict
 {
-    use HWInventory;
+    use HWInventory, HWEnrollment;
 
     private const MODULE = '{67F415E2-C650-3C07-EEFD-CA67F8313B88}';
     private const LABELS = ['local'=>'Lokal', 'overview'=>'Übersicht', 'windows'=>'Windows SSH', 'linux'=>'Linux SSH', 'libre'=>'Libre'];
@@ -12,6 +14,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
+        $this->SetBuffer('HookReady',(string)$this->RegisterHook('hwmonitor-'.$this->InstanceID));
         $this->registerInventory();
         $dir = PHP_OS_FAMILY === 'Windows' ? 'C:/ProgramData/HWMonitor/' : '/var/lib/hwmonitor/';
         $this->RegisterPropertyString('KeyPath', $dir.'nas');
@@ -46,7 +49,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
     }
 
     private const SETUP_HASHES = [
-        'HWMonitor.ps1'=>'9e584d3fbe4c18cd854d5d3cd10b525bbbdaf0903a30f7bd939b01aa4a3967cc',
+        'HWMonitor.ps1'=>'00dce33f8935d8e7599b8461dcb11576e215b3c54b01b31fefb58eb6a02692d4',
         'hwmonitor.sh'=>'16578b4143287bf04fee881c05d09f65185aa4ea2c37675c26e7d1b8ce317207'
     ];
 
@@ -111,6 +114,13 @@ class HWMonitorConfigurator extends IPSModuleStrict
         if (!$overview) {
             $overview[] = $row('Alle Rechner',['Mode'=>'overview'],0,'Erstellen');
         }
+        foreach (json_decode($this->GetBuffer('Pending'),true) ?: [] as $ip=>$pc) {
+            if ($pc['expires']<=time() || isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
+            $cfg = ['Mode'=>'windows','IPAddress'=>$ip,'SSHPort'=>22,'SSHUser'=>'hwmonitor',
+                'SSHKey'=>$this->ReadPropertyString('KeyPath'),'SSHHostKey'=>$pc['key']];
+            $computers[] = $row($pc['name'],$cfg,0,'Angemeldet · Erstellen');
+            $existing[$ip.':22'] = true;
+        }
         $saved = [];
         foreach (json_decode($this->ReadPropertyString('Hosts'),true) ?: [] as $entry) {
             if (!empty($entry['host'])) { $saved[trim($entry['host'])]=$entry; }
@@ -135,7 +145,8 @@ class HWMonitorConfigurator extends IPSModuleStrict
         }
         return json_encode(['elements'=>[
             ['type'=>'Label','caption'=>'Dieser Server und bestehende Instanzen sind bereits in der Liste. Für weitere Rechner einmalig SSH einrichten.'],
-            ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung','expanded'=>false,'items'=>[
+            ...$this->windowsButtons(),
+            ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung (manuell)','expanded'=>false,'items'=>[
                 ['type'=>'Label','caption'=>'Passendes Skript von GitHub herunterladen, prüfen und auf dem jeweiligen Rechner ausführen.'],
                 ['type'=>'Button','caption'=>'Windows herunterladen (.ps1)','download'=>'HWMonitor.ps1',
                  'onClick'=>'echo HWC_SetupDownload($id, "HWMonitor.ps1");'],

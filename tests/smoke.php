@@ -3,7 +3,7 @@
 class IPSModuleStrict {
     public int $InstanceID = 1;
     public array $props = ['Mode'=>'local','DisplayName'=>'','ChartMinutes'=>60,'SSHCharts'=>'[]','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
-        'SSHKey'=>'','KnownHosts'=>'','SSHPort'=>22, 'SSHUser'=>'hwmonitor'];
+        'SSHKey'=>'','KnownHosts'=>'','SSHHostKey'=>'','SSHPort'=>22, 'SSHUser'=>'hwmonitor'];
     public array $values = [];
     public array $registered=[];
     public string $tile='';
@@ -114,6 +114,10 @@ if (!str_contains(__FILE__,' ')) {
         assert(str_contains(end($args),$mode==='windows' ? '-EncodedCommand' : '/bin/sh'));
     }
 }
+$pinned=$cmd->invoke($m,'windows','C:/Test Folder/host.tmp');
+assert(in_array('GlobalKnownHostsFile=none',$pinned,true));
+assert(in_array('UserKnownHostsFile="C:/Test Folder/host.tmp"',$pinned,true));
+assert(in_array('StrictHostKeyChecking=yes',$pinned,true));
 echo "Smoke OK\n";
 
 $GLOBALS['excluded']=2;

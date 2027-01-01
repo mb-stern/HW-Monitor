@@ -2,6 +2,18 @@
 
 Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und diese Instanz direkt in die Kachelvisualisierung aufnehmen.
 
+## Windows-PC direkt bei Symcon anmelden · Build 10
+
+1. Im **HW Monitor Configurator** auf **Windows-PC hinzufügen** mit der LAN-Adresse des Symcon-Servers klicken. Bei mehreren Adressen die vom PC erreichbare auswählen. Fehlt der Knopf, das SSH-Schlüsselpaar einmalig auf dem Server mit der Rolle **Server** vorbereiten. Ein vorhandenes Paar aus `nas` und `nas.pub` kann weiterverwendet werden. Der Symcon-Dienst braucht Zugriff darauf und einen OpenSSH-Client.
+2. Die persönliche Datei **HWMonitor-PC.ps1** auf dem neuen Windows-PC in der 64-Bit Windows PowerShell ISE als Administrator öffnen, prüfen und **F5** drücken. Sie richtet OpenSSH mit automatischem Start sowie das Konto `hwmonitor` für die Messung ein. Die Serveradresse und der öffentliche Schlüssel sind bereits eingetragen.
+3. Nach der Bestätigung im Konfigurator **Aktualisieren**, PC-Namen und IP prüfen und **Erstellen** wählen. Die Anmeldung bleibt bis zu einer Stunde oder bis zum Neustart sichtbar. Erst nach dem Erstellen fragt Symcon die Messwerte per SSH ab. Bestehende Instanzen werden nicht überschrieben.
+
+Die Datei ist persönlich. Nur der neueste Download pro Konfigurator ist einmalig 15 Minuten gültig. Anschließend löschen. Bei Ablauf neu herunterladen. Die normale GitHub-Datei ist für die manuelle Einrichtung.
+
+Nur im vertrauenswürdigen LAN verwenden. Der PC sendet einmalig Name, IPv4-Adresse und öffentlichen SSH-Hostschlüssel per HTTP an Symcon (TCP 3777). Anfrage und Bestätigung sind mit HMAC-SHA256 authentifiziert, die Angaben sind im LAN lesbar. Der private Schlüssel bleibt auf dem Server. Keine Portweiterleitung ins Internet einrichten. Für Messungen muss Symcon den PC über TCP 22 erreichen. Möglichst feste Adressen verwenden. Die Instanz prüft den gespeicherten Hostschlüssel bei jeder Abfrage. Bei abweichenden Ports, Benutzern oder Linux-Zielen die manuelle Anleitung verwenden.
+
+## Manuelle Einrichtung
+
 Für neue SSH-Ziele im Konfigurator **Rechner vorbereiten – Anleitung** öffnen und **Windows herunterladen (.ps1)** oder **Linux herunterladen (.sh)** wählen. Symcon lädt das Skript von GitHub und prüft vor der Ausgabe die SHA-256-Prüfsumme. Der Download startet keine Installation. Alternativ den Ordner `docs/setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
 
 | Rolle | Wo ausführen? | Windows PowerShell (64 Bit, Administrator) | Linux mit Bash und systemd |

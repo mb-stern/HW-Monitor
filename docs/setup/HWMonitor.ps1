@@ -56,6 +56,8 @@ if ($null -eq $c.PercentProcessorTime -or !$d.Size -or $null -eq $d.FreeSpace -o
 '@
     return 'powershell.exe -NoProfile -NonInteractive -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
 }
+$pairSecret = ''
+# HW_PAIR
 if (!$Rolle) { $Rolle = Read-Host 'Server, Ziel, Verbinden oder Pruefen' }
 if ($Rolle -eq 'Pruefen') {
     if ($PublicKey) { Read-HWKey $PublicKey }
@@ -147,5 +149,30 @@ if (!(Test-Path $auth)) { Set-Content -Encoding ascii -Path $auth -Value $record
 Set-HWAccess $auth $sid $false
 Set-Service sshd -StartupType Automatic
 Start-Service sshd
-Write-Host 'Hostkey fuer Verbinden auf dem Symcon-Server:'
-Read-HWKey (Get-Content "$env:ProgramData\ssh\ssh_host_ed25519_key.pub" -Raw)
+$hostLine = Read-HWKey (Get-Content "$env:ProgramData\ssh\ssh_host_ed25519_key.pub" -Raw)
+if (!$pairSecret) {
+    Write-Host 'Hostkey fuer Verbinden auf dem Symcon-Server:'
+    $hostLine
+    return
+}
+# Select the local address used to reach Symcon. No UDP data is sent.
+$route = [Net.Sockets.UdpClient]::new()
+try {
+    $route.Connect($Adresse,3777)
+    $ip = $route.Client.LocalEndPoint.Address.ToString()
+} finally { $route.Dispose() }
+$name = $env:COMPUTERNAME
+$hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::ASCII.GetBytes($pairSecret))
+try {
+    $message = "$ip|$name|$hostLine"
+    $signature = [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes($message)))
+    $expected = [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes("ok|$message")))
+} finally { $hmac.Dispose() }
+$body = @{ip=$ip; name=$name; hostkey=$hostLine; mac=$signature} | ConvertTo-Json -Compress
+try {
+    $reply = Invoke-RestMethod -Method Post -Uri $callback -Body $body -ContentType 'application/json' -TimeoutSec 10 -MaximumRedirection 0
+    if ($reply.proof -cne $expected) { throw 'Keine Bestaetigung' }
+} catch {
+    throw "SSH eingerichtet, Anmeldung nicht bestaetigt. In Symcon aktualisieren. Falls der PC fehlt: TCP 3777 zu $Adresse pruefen und ein neues Skript herunterladen."
+}
+Write-Host "Anmeldung von $name ($ip) bestaetigt. Im HW Monitor Konfigurator aktualisieren, PC auswaehlen und erstellen. Diese Datei loeschen."
