@@ -16,7 +16,8 @@ function IPS_GetName($id){return "Rechner $id";}
 function IPS_GetProperty($id,$key){
     return ['UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22][$key];
 }
-function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>'']); }
+function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>$id===101?'Keine Sensoren gewählt':'']); }
+function HW_LibreVersion($id){return '0.9.5 → Update 0.9.6';}
 function formFor($m){ return json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR); }
 $m = new HWMonitorConfigurator();
 $m->Create();
@@ -48,6 +49,7 @@ try {
     assert($rows[5]['create']['configuration']['Mode']==='linux');
     assert($form['actions'][1]['items'][0]['values'][0]['create']['configuration']['Mode']==='overview');
     $m->props['Ignore']='10.0.0.2,192.168.1.102';
+    assert($rows[1]['state']==='Sensoren auswählen' && str_contains($rows[1]['version'],'0.9.6'));
     assert(count(formFor($m)['actions'][0]['values'])===4);
     $m->props['HostFile']='';
     assert(count(formFor($m)['actions'][0]['values'])===3);

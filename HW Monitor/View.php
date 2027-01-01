@@ -72,7 +72,8 @@ trait HWView
             $this->SetValue('Dashboard', $this->renderHosts($hosts));
             return true;
         }
-        if (!in_array($mode, ['local','windows','linux'], true)) {
+        if ($mode==='local') { return $this->updateLocal(); }
+        if (!in_array($mode, ['windows','linux'], true)) {
             return $this->publish([], 'Betriebsart prüfen');
         }
         foreach (['CPU'=>'CPU', 'RAM'=>'Arbeitsspeicher', 'Disk'=>'Systemlaufwerk'] as $id=>$name) {

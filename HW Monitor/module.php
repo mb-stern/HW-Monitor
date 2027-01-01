@@ -3,14 +3,19 @@
 require_once __DIR__.'/Probe.php';
 require_once __DIR__.'/View.php';
 
+require_once __DIR__.'/Local.php';
+require_once __DIR__.'/LibreVersion.php';
+
 class HWMonitor extends IPSModuleStrict
 {
-    use HWProbe, HWView;
+    use HWProbe, HWView, HWLocal, HWLibreVersion;
 
     public function Create(): void
     {
         parent::Create();
         $this->initView();
+        $this->RegisterPropertyString('LocalSensors','[]');
+        $this->RegisterPropertyBoolean('CheckLibre',false);
 
         // Eigenschaften
         $this->RegisterPropertyString('IPAddress', '0.0.0.0');
@@ -34,6 +39,7 @@ class HWMonitor extends IPSModuleStrict
         $this->SendDebug('ApplyChanges', 'Timer gesetzt: ' . $intervalMs . ' ms', 0);
 
         $this->SetBuffer('Snapshot', '');
+        $this->SetBuffer('InstalledLibre','');
         if ($this->ReadPropertyString('Mode') !== 'libre') {
             $this->Update();
             return;
@@ -52,6 +58,12 @@ class HWMonitor extends IPSModuleStrict
     public function RequestAction(string $Ident, mixed $Value): void
     {
         switch ($Ident) {
+            case 'CheckRelease':
+                if ($this->ReadPropertyString('Mode')==='libre') {
+                    $this->checkRelease(true);
+                    $this->ReloadForm();
+                }
+                return;
             case 'DoUpdate':       // Timer
             case 'ManualUpdate':   // Button
                 $this->SendDebug('RequestAction', $Ident . ' -> Update()', 0);
@@ -66,6 +78,7 @@ class HWMonitor extends IPSModuleStrict
     // ------------------------ Formular ------------------------
     public function GetConfigurationForm(): string
     {
+        if ($this->ReadPropertyString('Mode')==='local') { return $this->localForm(); }
         $error = '';
         $options = [];
 
@@ -116,6 +129,7 @@ class HWMonitor extends IPSModuleStrict
         $form = [
             'elements' => [
                 ...$this->modeFields(),
+                ...$this->versionFields(),
                 ['type' => 'Label', 'caption' => $urlCaption],
 
                 ['type' => 'ValidationTextBox', 'name' => 'IPAddress', 'caption' => 'IP-Adresse oder Hostname'],
@@ -204,6 +218,7 @@ class HWMonitor extends IPSModuleStrict
     if ($mode !== 'libre') {
         return $this->updateSystem($mode);
     }
+    if ($this->ReadPropertyBoolean('CheckLibre')) { $this->checkRelease(); }
     // --- Auswahl laden & debuggen
     $raw = $this->ReadPropertyString('SelectedSensors');
     $this->SendDebug('SelectedSensors.raw', $raw === '' ? '(empty)' : $raw, 0);
@@ -231,26 +246,13 @@ class HWMonitor extends IPSModuleStrict
     }
     $this->SendDebug('Update.ActiveRows', 'count=' . count($activeRows), 0);
 
-    // existierende Idents sammeln (brauchen wir gleich fürs Cleanup)
-    $existingIDs = IPS_GetChildrenIDs($this->InstanceID);
-    $existingIdents = [];
-    foreach ($existingIDs as $vid) {
-        $obj = IPS_GetObject($vid);
-        $ident = $obj['ObjectIdent'] ?? '';
-        if ($ident !== '') { $existingIdents[$ident] = true; }
-    }
-
     if (empty($activeRows)) {
-        // KEINE Häkchen -> ALLE unsere Variablen entfernen
-        $removed = 0;
-        foreach (array_keys($existingIdents) as $ident) {
-            if ($this->isOurIdent($ident)) {
-                $this->UnregisterVariable($ident);
-                $removed++;
-            }
+        // An unconfigured instance is idle. No measurement, cleanup or archive deletion.
+        if ($this->GetBuffer('InstalledLibre')==='' && time()-(int)$this->GetBuffer('LastLibreInfo')>=3600) {
+            $this->SetBuffer('LastLibreInfo',(string)time());
+            try { $this->getData(); } catch (Throwable $e) { $this->SendDebug('Libre',$e->getMessage(),0); }
         }
-        $this->SendDebug('Update', 'Keine aktiven Zeilen -> Cleanup, entfernt: '.$removed, 0);
-        return $this->publish([], 'Keine Sensoren gewählt');
+        return $this->publish([], 'Sensoren auswählen');
     }
 
     // Auto-Positionen für pos==0
@@ -274,7 +276,7 @@ class HWMonitor extends IPSModuleStrict
     try {
         $data = $this->getData();
     } catch (Exception $e) {
-        $this->publish([], 'Libre nicht erreichbar');
+        $this->publish([], $e instanceof RuntimeException ? $e->getMessage() : 'Libre nicht erreichbar');
         $this->SendDebug('Update.Error', $e->getMessage(), 0);
         $this->LogMessage($e->getMessage(), KL_ERROR);
         return false;
@@ -392,6 +394,7 @@ class HWMonitor extends IPSModuleStrict
         if ($ip === '' || $ip === '0.0.0.0') {
             throw new Exception('IP-Adresse ist nicht gesetzt.');
         }
+        $this->requireRemoteHost($ip);
         $url = "http://{$ip}:{$port}/data.json";
 
         $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]);
@@ -403,6 +406,7 @@ class HWMonitor extends IPSModuleStrict
         if (!is_array($data)) {
             throw new Exception("Ungültiges JSON von {$url}");
         }
+        $this->rememberLibre($data);
         return $data;
     }
 

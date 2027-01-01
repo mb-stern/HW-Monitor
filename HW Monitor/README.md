@@ -4,6 +4,8 @@
 
 [Konfigurator und Installationsskripte](../docs/setup/README.md). Vorhandene Libre-Instanzen erkennt der Konfigurator beim Öffnen automatisch.
 
+Für den Symcon-Server **Dieser Symcon-Server** wählen und unter **Lokale Sensoren** die Spalten **Variable** und **Kachel** einstellen. Für entfernte Libre-Rechner zeigt **Version jetzt prüfen** den Vergleich mit der stabilen GitHub-Version. Die tägliche Prüfung ist optional.
+
 Die folgende Anleitung beschreibt die weiterhin verfügbare Betriebsart **Libre Hardware Monitor**.
 
 ## Libre Hardware Monitor Modul für IP-Symcon

@@ -34,7 +34,10 @@ class HWMonitorConfigurator extends IPSModuleStrict
             $stamp = (int)($snapshot['at'] ?? 0);
             if (!$stamp) { return 'Noch keine Abfrage'; }
             $interval = (int)IPS_GetProperty($id,'UpdateInterval');
-            $state = !empty($snapshot['error']) ? 'Fehler' : 'OK';
+            $error = $snapshot['error'] ?? '';
+            if (in_array($error,['Keine Sensoren gewählt','Sensoren auswählen'],true)) { return 'Sensoren auswählen'; }
+            if ($error!=='') { return $error; }
+            $state = 'OK';
             if ($interval > 0 && time()-$stamp > max(45,3*$interval)) { $state='Veraltet'; }
             return $state.' · '.date('d.m. H:i:s',$stamp);
         } catch (Throwable $e) {
@@ -72,7 +75,11 @@ class HWMonitorConfigurator extends IPSModuleStrict
         $row = static function(string $name,array $cfg,int $id,string $status): array {
             $address = $cfg['IPAddress'] ?? '';
             if ($address !== '') { $address .= ':'.($cfg['Port'] ?? $cfg['SSHPort']); }
-            return ['name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
+            $version='';
+            if ($id && $cfg['Mode']==='libre' && function_exists('HW_LibreVersion')) {
+                try { $version=HW_LibreVersion($id); } catch (Throwable $e) { $version='Unbekannt'; }
+            }
+            return ['version'=>$version,'name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
                 'state'=>$status,'instanceID'=>$id,'create'=>[
                     'moduleID'=>self::MODULE,'name'=>$name,'configuration'=>$cfg,'noDiscovery'=>true
                 ]];
@@ -122,6 +129,9 @@ class HWMonitorConfigurator extends IPSModuleStrict
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
             ['name'=>'state','caption'=>'Letzte Abfrage','width'=>'190px']
         ];
+        if (array_filter(array_column($computers,'version'))) {
+            $columns[]=['name'=>'version','caption'=>'Libre-Version','width'=>'210px'];
+        }
         return json_encode(['elements'=>[
             ['type'=>'Label','caption'=>'Dieser Server und bestehende Instanzen sind bereits in der Liste. Für weitere Rechner einmalig SSH einrichten.'],
             ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung','expanded'=>false,'items'=>[

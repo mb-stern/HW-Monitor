@@ -2,6 +2,38 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
+## Dieser Symcon-Server · Windows und Linux
+
+Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen. Kein SSH, kein Libre, keine PowerShell, kein Shell-Prozess. Die weiter unten beschriebenen Skripte sind nur für andere Rechner erforderlich.
+
+In der Instanz unter **Lokale Sensoren** je Zeile getrennt auswählen:
+
+- **Variable** legt eine Symcon-Variable an und aktualisiert sie. Zum Archivieren das Logging in Symcon einschalten.
+- **Kachel** zeigt den Wert in der Einzelkachel und bei aktivierter Teilnahme auch in der Gesamtübersicht.
+- Beide Haken sind unabhängig. Abgewählte Variablen bleiben mit ihrem letzten Wert und ihrer bisherigen ID erhalten. Beim erneuten Aktivieren werden sie wieder aktualisiert.
+
+Die Spalte **Wert** ist eine Momentaufnahme beim Öffnen des Formulars. Nach einer Änderung der Betriebsart übernehmen und das Formular neu öffnen. Die tatsächliche Auswahl richtet sich nach dem Betriebssystem und den vom Server gelieferten Daten.
+
+| Gruppe | Mögliche Werte |
+|---|---|
+| CPU | Aktuelle mittlere Auslastung der logischen Prozessoren, einzelne Kerne, Anzahl und 60-Sekunden-Mittel |
+| Arbeitsspeicher | Physischer und virtueller Speicher sowie Auslagerung, jeweils Auslastung und Gesamt-, Frei- und Belegtwerte |
+| Laufwerke | Belegung des Systemlaufwerks und weiterer gemeldeter Laufwerke, Speicherplatz für Symcon-Daten |
+| Netzwerk | IP, MAC, Adapter, Linkgeschwindigkeit, empfangene und gesendete Daten sowie Übertragungsraten |
+| Prozesse | Prozessanzahl, Symcon-Threads, Handles, Arbeitssatz, virtueller Speicher und Auslagerung |
+| System | Rechnername, Betriebssystem, Architektur, Kernel-, PHP- und Symcon-Version, Dienststart und Laufzeit |
+| Akku | Ladestand, Netzstatus, Ladezustand und gemeldete Laufzeiten, sofern verfügbar |
+
+Die Netzwerkdatenrate ergibt sich aus zwei aufeinanderfolgenden Zählerständen. Nach Neustart oder Zählerrücksetzung erscheint vorübergehend ein Strich. Ausgefallene Sensoren werden nicht durch erfundene Nullwerte ersetzt.
+
+**Umstellung ab Build 5:** CPU, RAM, Systemlaufwerk und Laufzeit sind voreingestellt. Die lokale Variable `Uptime` enthält ab jetzt Sekunden seit dem Start des Symcon-Dienstes (`IPS_GetKernelStartTime`). Bei älteren Archivdaten und eigenen Automationen den Wechsel von Rechner- auf Dienstlaufzeit beachten. SSH-Ziele liefern weiterhin die Rechnerlaufzeit. Lokale IPs, localhost und der eigene Rechnername werden als Ziele für SSH und Libre abgewiesen. Verwende für Netzwerkziele deren eindeutige Adresse.
+
+## Libre Hardware Monitor · Versionsprüfung
+
+Bei entfernten Libre-Instanzen wird die installierte Version aus dem Feld `Version` der Antwort von `/data.json` gelesen. Ältere Server ohne dieses Feld erscheinen als **Unbekannt**. Ohne ausgewählte Sensoren steht **Sensoren auswählen** im Konfigurator. Das ist ein Einrichtungshinweis. In der Instanz die gewünschten Zeilen aktivieren und übernehmen.
+
+**Version jetzt prüfen** vergleicht mit dem neuesten stabilen [GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Die automatische Prüfung ist standardmäßig aus. Optional **Stabile Libre-Version täglich auf GitHub prüfen** aktivieren. Dann wird beim nächsten Messzyklus und anschließend höchstens einmal pro 24 Stunden je laufender Instanz geprüft. Manuelle Prüfungen haben eine Minute Mindestabstand. Das Ergebnis steht im Instanzformular und nach Aktualisieren im Konfigurator. Bei einem Netzfehler bleibt die Sensorabfrage unabhängig funktionsfähig. Es werden keine System- oder Sensordaten an GitHub übermittelt und keine Updates installiert.
+
 ## Installationsskripte
 
 [Windows – HWMonitor.ps1](docs/setup/HWMonitor.ps1) · [Linux – hwmonitor.sh](docs/setup/hwmonitor.sh) · [Anleitung](docs/setup/README.md)
@@ -44,7 +76,7 @@ Get-CimInstance Win32_Service | Where-Object Name -Match 'symcon' | Select-Objec
 Get-Command ssh.exe,ssh-keygen.exe
 ```
 
-Falls der Client fehlt, als Administrator `Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0` ausführen. Das Modul erwartet `C:\Windows\System32\OpenSSH\ssh.exe`. Für lokale Windows-Messungen wird Windows PowerShell unter `C:\Windows\System32\WindowsPowerShell\v1.0` verwendet.
+Falls der Client fehlt, als Administrator `Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0` ausführen. Das Modul erwartet `C:\Windows\System32\OpenSSH\ssh.exe`.
 
 Im Dienstkonto oder durch den zuständigen Administrator einen geschützten Ordner anlegen. Das folgende Beispiel für einen **neuen** Ordner setzt ein Dienstkonto **LocalSystem** voraus. Bei anderem Konto die Zugriffsrechte an dieses Konto anpassen. Keine allgemein lesbaren privaten Schlüssel verwenden.
 
@@ -131,8 +163,8 @@ Der Rechnername sollte ohne Kennworteingabe erscheinen. Zur Kontrolle erneut mit
 
 ## Messwerte und Fehlerdiagnose
 
-- **CPU**, **RAM**, **Disk** in Prozent, **Uptime** in Sekunden, **Available** als Ergebnis des letzten Messversuchs. Windows verwendet CIM, Linux misst CPU über etwa eine Sekunde und RAM anhand von MemAvailable. Disk betrifft das Windows-Systemlaufwerk bzw. unter Linux das Dateisystem von `/`. Für Temperaturen oder Lüfter weiterhin Libre verwenden.
+- **CPU**, **RAM**, **Disk** in Prozent, **Uptime** in Sekunden, **Available** als Ergebnis des letzten Messversuchs. Auf entfernten SSH-Zielen verwendet Windows CIM, Linux misst CPU über etwa eine Sekunde und RAM anhand von MemAvailable. Disk betrifft das Windows-Systemlaufwerk bzw. unter Linux das Dateisystem von `/`. Für Temperaturen oder Lüfter weiterhin Libre verwenden.
 - Die Kachel markiert Werte ab 90 % orange. Bei Fehlern bleiben die letzten Zahlenvariablen erhalten, Available wird falsch. Die Übersicht zeigt den Fehler. Nach mehr als drei Intervallen (mindestens 45 Sekunden) gilt eine Messung als veraltet. Manuelle Instanzen zeigen den Zeitstempel. Nach einem Neustart ggf. manuell aktualisieren.
 - Die Übersicht greift nur auf zwischengespeicherte Daten zu. Ein Fehler bedeutet nicht zwingend, dass der Rechner ausgeschaltet ist. Debug-Ausgabe der Rechnerinstanz prüfen. Bei SSH-Fehlern Benutzer, Schlüsselrechte, Hostname, Port und known_hosts unter dem Dienstkonto prüfen. Keine zusätzlichen Ausgaben in Shell-Startdateien erzeugen.
-- Lokale und SSH-Abfragen benötigen PHP `proc_open`, ein beschreibbares temporäres Verzeichnis und die Berechtigung, Programme zu starten. SSH-Verbindungsaufbau maximal 5 Sekunden, Prozesslimit 12 Sekunden. Für viele Rechner Abfragen zeitlich versetzen. Bei Containern beziehen sich lokale Messwerte auf die sichtbaren Systemressourcen.
+- Nur SSH-Abfragen benötigen PHP `proc_open`, ein beschreibbares temporäres Verzeichnis und die Berechtigung, Programme zu starten. SSH-Verbindungsaufbau maximal 5 Sekunden, Prozesslimit 12 Sekunden. Für viele Rechner Abfragen zeitlich versetzen. Bei Containern beziehen sich lokale Messwerte auf die sichtbaren Systemressourcen.
 - Entwicklungstest mit PHP 8.2+ im Repository: `php -d zend.assertions=1 -d assert.exception=1 tests/smoke.php`. Der Test simuliert Symcon und drei Rechner. Reale SSH-Verbindungen separat prüfen.

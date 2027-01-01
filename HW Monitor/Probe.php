@@ -5,9 +5,10 @@ trait HWProbe
     private function probeCommand(string $mode): array
     {
         $windows = PHP_OS_FAMILY === 'Windows';
-        $remote = $mode !== 'local';
-        $targetWindows = $remote ? $mode === 'windows' : $windows;
-        if ($targetWindows) {
+        if (!in_array($mode,['windows','linux'],true)) {
+            throw new RuntimeException('SSH nur für entfernte Rechner');
+        }
+        if ($mode==='windows') {
             $script = <<<'PS'
 $ErrorActionPreference = 'Stop'
 $m = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 5
@@ -24,8 +25,7 @@ PS;
             // ASCII script encoded as UTF-16LE for Windows PowerShell.
             $args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
                 base64_encode(implode("\0", str_split($script)) . "\0")];
-            $cmd = $remote ? 'powershell.exe ' . implode(' ', $args)
-                : array_merge(['C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'], $args);
+            $cmd = 'powershell.exe ' . implode(' ', $args);
         } else {
             $script = <<<'SH'
 set -eu
@@ -43,11 +43,7 @@ up=$(awk '{print int($1)}' /proc/uptime)
 printf '{"CPU":%s,"RAM":%s,"Disk":%s,"Uptime":%s}\n' "$load" "$ram" "$disk" "$up"
 SH;
             $script = str_replace("\r", '', $script);
-            $cmd = $remote ? 'printf %s ' . base64_encode($script) . ' | base64 -d | /bin/sh'
-                : ['/bin/sh', '-c', $script];
-        }
-        if (!$remote) {
-            return $cmd;
+            $cmd = 'printf %s ' . base64_encode($script) . ' | base64 -d | /bin/sh';
         }
         $host = trim($this->ReadPropertyString('IPAddress'));
         $user = trim($this->ReadPropertyString('SSHUser'));
@@ -58,6 +54,7 @@ SH;
             || !preg_match('/^[a-z0-9_][a-z0-9_.-]*$/iD', $user) || $port < 1 || $port > 65535) {
             throw new RuntimeException('Host, Benutzer oder Port prüfen');
         }
+        $this->requireRemoteHost($host);
         foreach ([$key, $known] as $path) {
             if (!preg_match('~^(?:[a-zA-Z]:[\\\\/]|/)[a-zA-Z0-9_.\\\\/-]+$~D', $path)
                 || !is_file($path)) {
