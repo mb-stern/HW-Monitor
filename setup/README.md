@@ -37,12 +37,14 @@ Die am Ende ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche **Hostsch
 
 ## 3. Verbinden
 
-Auf dem Symcon-Server die IPv4-Adresse des **Zielrechners** und dessen öffentlichen Hostschlüssel aus Schritt 2 eingeben. Der Hostschlüssel wird in known_hosts hinterlegt. Abweichende vorhandene Einträge nicht ungeprüft ersetzen. Die SSH-Abfrage sollte vier Messwerte liefern. Unter Windows läuft dieser Test mit dem aufrufenden Administrator. Deshalb anschließend die Abfrage auch in Symcon unter dem Dienstkonto testen.
+Auf dem Symcon-Server die IPv4-Adresse des **Zielrechners** und dessen öffentlichen Hostschlüssel aus Schritt 2 eingeben. Der Hostschlüssel wird in known_hosts hinterlegt. Abweichende vorhandene Einträge nicht ungeprüft ersetzen. Die SSH-Abfrage sollte vier Messwerte und bei neuen Zielen das Feld `OS` liefern. Das Skript ergänzt in `known_hosts` einen Kommentar mit IP, Betriebssystem und öffentlichem Hostschlüssel. Beim Aktualisieren erkennt der Konfigurator das Ziel ohne Routeranbindung. Der Kommentar ersetzt keinen SSH-Schlüsseleintrag. Bei geändertem Hostschlüssel wird die alte OS-Kennung ignoriert.
+
+Bereits eingerichtete ältere Zielskripte liefern weiterhin Messwerte ohne `OS`. Dann im Konfigurator das Betriebssystem auswählen. Keine bestehenden Schlüssel löschen oder überschreiben. Für einen Wechsel des fest hinterlegten Messbefehls die vorhandene authorized_keys manuell prüfen. Unter Windows läuft dieser Test mit dem aufrufenden Administrator. Deshalb anschließend die Abfrage auch in Symcon unter dem Dienstkonto testen.
 
 ## 4. Konfigurator und Kachel
 
 1. In Symcon den **HW Monitor Configurator** öffnen. Die Vorgaben passen zu den Skripten. Falls ein Pfad abweicht, oben anpassen.
-2. Je Ziel eine Zeile mit Name, derselben IPv4 wie in Schritt 3 und Windows oder Linux ergänzen. Das Feld für den abweichenden Schlüssel normalerweise leer lassen.
+2. Aktualisieren. Nur für fehlende Ziele eine Zeile mit Name, derselben IPv4 wie in Schritt 3 und Windows oder Linux ergänzen. Das Feld für den abweichenden Schlüssel normalerweise leer lassen.
 3. **Übernehmen**. Unten die neuen Instanzen erstellen. Bei Bedarf **Symcon-Server** und **Alle Rechner** ebenfalls erstellen. Die Übersicht liest die zwischengespeicherten Messungen aller HW-Monitor-Instanzen, auch Libre.
 4. Änderungen der Vorgaben betreffen nur neue Instanzen. Bestehende Instanzen direkt bearbeiten. Entfernen einer Eingabezeile löscht keine Instanz. Ein Rechner mit Libre und SSH wird als zwei Quellen angezeigt.
 

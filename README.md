@@ -2,13 +2,54 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
+## Geräte finden – ohne Routerzugang
+
+Der **HW Monitor Configurator** liest beim Öffnen bzw. Aktualisieren vorhandene Informationen. Zum Start sind keine Router-Zugangsdaten nötig. Unter **Geräteerkennung und Filter** kannst du einzelne Quellen und Filter anpassen.
+
+| Herkunft | Aussage |
+|---|---|
+| Eingerichtet | Bestehende Instanz mit ihrer ID, einschließlich Libre Hardware Monitor |
+| Nachbartabelle | Windows `arp.exe -a` oder Linux `/proc/net/arp` des Symcon-Servers. Eine lokale IPv4 und ggf. MAC sind bekannt. |
+| known_hosts | SSH-Hostschlüssel für eine IPv4 in der eingestellten Datei. Das neue Setup ergänzt nach erfolgreicher Messung die Zuordnung zu Windows oder Linux. |
+| Geräteliste | Optionale Symcon-Stringvariable aus einer vorhandenen Automation oder einem beliebigen Router |
+| FRITZ!Box | Optionaler TR-064-Import, standardmäßig deaktiviert |
+
+Die Nachbartabelle enthält nur kürzlich bekannte Geräte im lokalen Netz, darunter auch Drucker und andere Geräte. Ein Eintrag bestätigt weder Erreichbarkeit noch Betriebssystem. Schlafende Rechner, andere VLANs und Hosts ohne kürzlichen Kontakt können fehlen. Es gibt keinen automatischen Portscan und keine Anmeldung an unbekannten Geräten. Automatisch importiert werden private IPv4-Adressen aus 10/8, 172.16/12 und 192.168/16. Für andere Adressen und DNS-Namen die manuelle Liste verwenden.
+
+**So richtest du einen Rechner ein**
+
+1. Den Konfigurator öffnen und **Aktualisieren**. Für Symcon selbst und die Übersicht gibt es eigene Vorschläge.
+2. Bei **Quelle wählen** entscheidest du beim Erstellen zwischen Windows SSH, Linux SSH und Libre. Bei mehreren gemeldeten Diensten zeigt Symcon die verfügbaren Varianten zur Auswahl. Sind beide Dienste eingerichtet, dürfen SSH und Libre am selben Rechner eigene Instanzen haben. Bei Libre ist 8085 der Startwert. Danach die gewünschten Sensoren in der Instanz auswählen.
+3. Für SSH das [Setup](setup/README.md) ausführen. Der Zielrechner sendet während **Verbinden** sein Betriebssystem mit den Messdaten zurück. Der Client speichert die Zuordnung als Kommentar in der Hostdatei. Sie gilt nur für diesen Hostschlüssel. Die SSH-Verbindung geht vom Symcon-Server aus. Es gibt keinen dauerhaften Sender und keinen zusätzlichen eingehenden Dienst auf dem Symcon-Server.
+4. **Übernehmen** und den Konfigurator neu öffnen. Für bereits bekannte SSH-Ziele ohne OS-Kennung zwischen Windows und Linux wählen. Gehashte Hostnamen und Einträge mit abweichendem Port werden aus der Hostdatei nicht automatisch importiert. Die manuelle Liste bleibt nutzbar.
+5. Unter **Ausblenden** z. B. `192.168.1.15, 02:11:22:33:44:55` eintragen. **Ausgeblendete Geräte wieder anzeigen** hebt die Sperrliste vorübergehend auf. Die Offline-Filterung bezieht sich nur auf explizit gemeldete Statuswerte. Geräte mit unbekanntem Status bleiben sichtbar. Die Filter löschen keine Instanzen und stoppen keine Abfrage.
+6. In jeder Rechnerinstanz bestimmt **In Gesamtübersicht anzeigen**, ob die gemeinsame Kachel den Rechner beim nächsten Aktualisieren einbezieht. Standardmäßig sind alle enthalten.
+
+Neue Vorschläge übernehmen die MAC, sofern bekannt. Bei bestehenden Instanzen lässt sie sich manuell ergänzen. Eine eindeutige neue IP zur gespeicherten MAC erzeugt einen Hinweis. IP-Adresse und SSH-Vertrauen werden aus Sicherheitsgründen nicht automatisch umgeschrieben. MAC-Adressen können wechseln oder mehrfach vorkommen.
+
+### Optionale externe Geräteliste
+
+Eine vorhandene Symcon-Stringvariable unter **Geräteerkennung und Filter** auswählen. Der Inhalt kann eine JSON-Liste, ein JSON-Objekt mit `devices` oder eine Hosts-XML mit `Item` und `IPAddress`, `HostName`, `MACAddress`, `Active` sein. Nur die IP ist Pflicht. Beispiel mit zwei Quellen auf demselben Rechner:
+
+```json
+[
+  {"ip":"192.168.1.15","name":"Büro","mac":"02:11:22:33:44:55","online":true,"services":["windows","libre"]},
+  {"ip":"192.168.1.16","name":"NAS","services":["linux"]},
+  {"ip":"192.168.1.17","name":"Werkstatt","online":false}
+]
+```
+
+Zulässige Quellen sind `windows`, `linux`, `ssh` (OS unbekannt) und `libre`. Für dieselbe IP werden Quellen zusammengeführt. Explizite Angaben der Importvariable haben Vorrang bei Name und Status. Die Geräteliste enthält keine privaten Schlüssel oder Passwörter.
+
+Bei Bedarf zusätzlich **FRITZ!Box TR-064** aktivieren. Lokale Box-IP sowie Benutzer mit Leseberechtigung für die Heimnetzliste angeben. Der Zugriff für Anwendungen muss auf der Box freigegeben sein. Benötigt werden PHP-cURL und DOM. Nur in vertrauenswürdigen Netzen einsetzen. HTTP Digest auf Port 49000 verschlüsselt die Geräteliste nicht. Zugangsdaten sind Teil der Symcon-Konfiguration. Bei einem Fehler bleiben die anderen Quellen verfügbar.
+
 ## Empfohlener Einstieg mit Konfigurator
 
 [Installationsskripte mit Schritt-für-Schritt-Anleitung für Windows und Linux](setup/README.md)
 
 Nach dem Update auf **development** einmal die Instanz **HW Monitor Configurator** anlegen. Sie listet **alle bereits in dieser Bibliothek eingerichteten Libre-Hardware-Monitor-Instanzen** mit Adresse, Port und bisheriger Instanz-ID. Die Erkennung erfolgt beim Öffnen des Formulars. Die bestehenden Instanzen werden weder kopiert noch umkonfiguriert. Variablen und Archivzuordnungen bleiben erhalten. Keine Suche nach noch nicht eingerichteten Libre-Servern im Netzwerk.
 
-Für neue SSH-Rechner gemeinsame Pfade einmal oben setzen und je Ziel Name, Adresse und Betriebssystem eintragen. Bei Bedarf einen eigenen Schlüsselpfad pro Ziel verwenden. Nach Übernehmen unten die gewünschten Instanzen und **Alle Rechner** erstellen. Für die Übersicht selbst sind keine Pfade nötig. Bei bereits vorhandenen Instanzen wirken Änderungen an den Vorgaben nicht rückwirkend.
+Für neue SSH-Rechner gemeinsame Pfade einmal oben setzen. Fehlende Rechner bei Bedarf manuell ergänzen. Bei Bedarf einen eigenen Schlüsselpfad pro Ziel verwenden. Nach Übernehmen unten die gewünschten Instanzen und **Alle Rechner** erstellen. Für die Übersicht selbst sind keine Pfade nötig. Bei bereits vorhandenen Instanzen wirken Änderungen an den Vorgaben nicht rückwirkend.
 
 ## Manuelle Einrichtung in Symcon
 

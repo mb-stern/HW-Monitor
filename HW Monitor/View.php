@@ -12,6 +12,8 @@ trait HWView
 
     private function initView(): void
     {
+        $this->RegisterPropertyBoolean('IncludeOverview', true);
+        $this->RegisterPropertyString('DeviceMAC', '');
         $this->RegisterPropertyString('Mode', 'libre');
         $this->RegisterPropertyString('SSHUser', 'hwmonitor');
         $this->RegisterPropertyInteger('SSHPort', 22);
@@ -27,6 +29,8 @@ trait HWView
             $options[] = compact('value', 'caption');
         }
         return [
+            ['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen (nur Rechner)'],
+            ['type'=>'ValidationTextBox','name'=>'DeviceMAC','caption'=>'MAC für Wiedererkennung (optional)'],
             ['type'=>'Select','name'=>'Mode','caption'=>'Betriebsart','options'=>$options],
             ['type'=>'Label','caption'=>'Für SSH den Host unten bei IP-Adresse eintragen. Lokal und Übersicht benötigen keine Verbindungsdaten.'],
             ['type'=>'ExpansionPanel','caption'=>'SSH-Zugang','items'=>[
@@ -56,7 +60,7 @@ trait HWView
         if ($mode === 'overview') {
             $hosts = [];
             foreach (IPS_GetInstanceListByModuleID('{67F415E2-C650-3C07-EEFD-CA67F8313B88}') as $id) {
-                if ($id === $this->InstanceID || IPS_GetProperty($id, 'Mode') === 'overview') {
+                if ($id === $this->InstanceID || IPS_GetProperty($id, 'Mode') === 'overview' || IPS_GetProperty($id, 'IncludeOverview') === false) {
                     continue;
                 }
                 try {

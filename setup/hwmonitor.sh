@@ -62,7 +62,12 @@ if [[ $role == Verbinden ]]; then
     if [[ -z $old ]]; then
         printf '%s %s\n' "$ip" "$pub" >> "$known"
     elif [[ $old != "$ip $pub" ]]; then die 'Hostkey geändert. Direkt am Ziel prüfen.'; fi
-    runuser -u "$service" -- /usr/bin/ssh -F none -T -n -o StrictHostKeyChecking=yes -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 -o "UserKnownHostsFile=$known" -i "$key" "hwmonitor@$ip" hw-monitor
+    result=$(runuser -u "$service" -- /usr/bin/ssh -F none -T -n -o StrictHostKeyChecking=yes -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 -o "UserKnownHostsFile=$known" -i "$key" "hwmonitor@$ip" hw-monitor)
+    printf '%s\n' "$result"
+    if [[ $result =~ \"OS\"[[:space:]]*:[[:space:]]*\"(windows|linux)\" ]]; then
+        marker="# HWMonitor $ip ${BASH_REMATCH[1]} ${pub#* }"
+        grep -Fxq "$marker" "$known" || printf '%s\n' "$marker" >> "$known"
+    fi
     exit
 fi
 tag='HW Monitor SSH 3.0'
@@ -92,7 +97,7 @@ load=$(awk -v t="$3" -v p="$1" -v i="$4" -v j="$2" 'BEGIN{if(t<=p)exit 1;printf 
 ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(!t||a=="")exit 1;printf "%.2f",100*(1-a/t)}' /proc/meminfo)
 disk=$(df -Pk / | awk 'NR==2 && $2>0 {printf "%.2f",100*$3/$2}')
 up=$(awk '{print int($1)}' /proc/uptime)
-printf '{"CPU":%s,"RAM":%s,"Disk":%s,"Uptime":%s}\n' "$load" "$ram" "$disk" "$up"
+printf '{"OS":"linux","CPU":%s,"RAM":%s,"Disk":%s,"Uptime":%s}\n' "$load" "$ram" "$disk" "$up"
 MEASURE
 )
 line="from=\"$ip\",restrict,command=\"printf %s $payload | base64 -d | /bin/sh\" $pub"

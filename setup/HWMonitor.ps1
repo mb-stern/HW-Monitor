@@ -47,6 +47,7 @@ $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($m.SystemDrive)'" -O
 $c = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -OperationTimeoutSec 5
 if ($null -eq $c.PercentProcessorTime -or !$d.Size -or $null -eq $d.FreeSpace -or !$m.TotalVisibleMemorySize -or $null -eq $m.FreePhysicalMemory) { throw 'CIM' }
 @{
+    OS = 'windows'
     CPU = $c.PercentProcessorTime
     RAM = 100 * (1 - $m.FreePhysicalMemory / $m.TotalVisibleMemorySize)
     Disk = 100 * (1 - $d.FreeSpace / $d.Size)
@@ -104,6 +105,10 @@ if ($Rolle -eq 'Verbinden') {
     if ($LASTEXITCODE) { throw 'SSH-Test fehlgeschlagen' }
     $data = $json | ConvertFrom-Json
     if ($null -eq $data.CPU -or $null -eq $data.Uptime) { throw 'Messung unvollstaendig' }
+    if ($data.OS -in @('windows','linux')) {
+        $tagLine = "# HWMonitor $Adresse $($data.OS) $($pub.Split(' ')[1])"
+        if (@(Get-Content $known) -notcontains $tagLine) { Add-Content -Encoding ascii -Path $known -Value $tagLine }
+    }
     $data
     return
 }

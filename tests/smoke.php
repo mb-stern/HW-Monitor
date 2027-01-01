@@ -10,7 +10,7 @@ class IPSModuleStrict {
     public function SetValue($k,$v){ $this->values[$k]=$v; }
     public function SendDebug($k,$v,$f){ echo "$k $v\n"; }
 }
-function IPS_GetProperty($id,$key){return $key==='Mode' ? [1=>'local',2=>'linux',3=>'windows',4=>'overview'][$id] : 30;}
+function IPS_GetProperty($id,$key){if ($key==='IncludeOverview') return $id!==($GLOBALS['excluded'] ?? 0); return $key==='Mode' ? [1=>'local',2=>'linux',3=>'windows',4=>'overview'][$id] : 30;}
 function IPS_GetName($id){return [1=>'Symcon · Windows',2=>'Linux <NAS>',3=>'Büro-PC'][$id];}
 function IPS_GetInstanceListByModuleID($id){return [1,2,3,4];}
 function HW_Snapshot($id){
@@ -21,7 +21,7 @@ function HW_Snapshot($id){
 require __DIR__.'/../HW Monitor/module.php';
 $m = new HWMonitor();
 $form = json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
-assert(count($form['elements'][0]['options'])===5);
+assert(count(array_column($form['elements'],null,'name')['Mode']['options'])===5);
 $m->props['Mode']='overview';
 $m->InstanceID=4;
 assert($m->Update());
@@ -42,3 +42,7 @@ if (!str_contains(__FILE__,' ')) {
     }
 }
 echo "Smoke OK\n";
+
+$GLOBALS['excluded']=2;
+assert($m->Update());
+assert(str_contains($m->values['Dashboard'],'1 / 2 OK') && !str_contains($m->values['Dashboard'],'NAS'));
