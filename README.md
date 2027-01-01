@@ -32,6 +32,12 @@ Der **HW Monitor Configurator** sucht gezielt nach offenen Einrichtungsskripten 
 4. **Am Zielrechner** Server-IP und alle zwölf Zeichen des Prüfcodes mit Symcon vergleichen. Nur bei Übereinstimmung mit **J** bestätigen. Andernfalls abbrechen. Das Skript richtet das eingeschränkte Konto `hwmonitor` und den automatischen SSH-Start ein.
 5. **Nach der Erfolgsmeldung am Ziel** in Symcon **Aktualisieren**, Zeile mit dem passenden Prüfcode auswählen und **Erstellen** anklicken. Die Zeile mit Prüfcode zeigt einen Verbindungsversuch. Erst die erste SSH-Abfrage prüft die Verbindung. Bei Abbruch **Kopplungsversuch verwerfen** wählen und bei Bedarf neu suchen. Verwerfen entfernt nur den Vorschlag in Symcon. Es entzieht keinen bereits erteilten SSH-Zugriff.
 
+### Windows meldet „Start-Service sshd“ fehlgeschlagen
+
+Ab Build 16 das aktuelle Windows-Skript mit demselben Administratorkonto erneut über F5 starten. Eine bereits eingerichtete Kopplung bleibt erhalten. Bei angehaltenem Dienst korrigiert das Skript die Rechte der interaktiv erzeugten privaten Standard-Hostschlüssel, sofern sie dem ausführenden Benutzer gehören und keine weiteren Konten oder Sonderregeln eingetragen sind. Es ersetzt keine Schlüssel. Es prüft die Konfiguration mit `sshd.exe -t` und versucht den Start auch bei aktuellem Messbefehl erneut.
+
+Bei „OpenSSH (sshd) laeuft“ im Konfigurator aktualisieren und den Rechner erstellen oder die bestehende Instanz abfragen. Fehlt der Kopplungsvorschlag nach einem Modulneustart, das Skript mit `-Rolle Koppeln` starten. Bei erneutem Fehler die Meldung und die Windows-Ereignisanzeige unter **OpenSSH → Operational** und **System** prüfen. Die Warnung zur vorhandenen Firewallregel bedeutet, dass sie unverändert bleibt. Ihre erlaubten Quelladressen separat prüfen.
+
 ### Netzwerk und Sicherheit
 
 - Beide Rechner brauchen ein gemeinsames vertrauenswürdiges LAN mit privater IPv4-Adresse. Die Suche verwendet lokale IPv4-Schnittstellen für mDNS (UDP 5353, `224.0.0.251`, `_hwmonitor._udp.local`). Das laufende Skript antwortet mit Name, Betriebssystem, zufälliger Sitzungskennung und öffentlichem Hostschlüssel. Die Kopplungsanfrage geht per UDP 49737 ans Ziel. Diese Angaben sind im LAN lesbar. Der Vergleich bindet beide öffentlichen Schlüssel, Serveradresse und Sitzung an den Prüfcode. Private Schlüssel bleiben auf ihren Rechnern.

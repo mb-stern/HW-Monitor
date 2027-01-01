@@ -49,7 +49,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
     }
 
     private const SETUP_HASHES = [
-        'HWMonitor.ps1'=>'bdf48b0629003fb16c2cb8a9f59985709e934e2e530ba0bede47d32cbf36fd71',
+        'HWMonitor.ps1'=>'f6b545ee263a8bea6abea55842869c27d403a1031200361c92719537fdab581e',
         'hwmonitor.sh'=>'0e02ea908d92ef1bf301027bcc9c21067dfb9d10fb7a27a92e6c97a219a68ba8'
     ];
 

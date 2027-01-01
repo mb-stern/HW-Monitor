@@ -42,6 +42,53 @@ function Test-HWPath([string]$Path) {
         throw "Verknuepfung verweigert: $Path"
     }
 }
+function Repair-HWHostKeys {
+    $root = Join-Path $env:ProgramData 'ssh'
+    Test-HWPath $root
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @('S-1-5-18','S-1-5-32-544')
+    foreach ($type in 'ed25519','ecdsa','rsa') {
+        $path = Join-Path $root "ssh_host_${type}_key"
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        Test-HWPath $path
+        $acl = Get-Acl -LiteralPath $path
+        $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+        $rules = $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
+        # Only fix the interactive ssh-keygen -A pattern. Preserve custom security policies.
+        if ($owner -ne $me -or $owner -in $trusted) { continue }
+        $custom = @($rules | Where-Object {
+            $_.IsInherited -or $_.AccessControlType -ne 'Allow' -or
+            ($_.IdentityReference.Value -notin $trusted -and $_.IdentityReference.Value -ne $me)
+        })
+        if ($custom.Count) { Write-Warning "Eigene Berechtigungen bleiben erhalten: $path"; continue }
+        Set-HWAccess $path 'S-1-5-18' $false
+        Write-Host "Hostschluessel geschuetzt: $type"
+    }
+}
+function Start-HWServer {
+    $service = Get-Service -Name sshd -ErrorAction Stop
+    if ($service.Status -ne 'Running') {
+        Repair-HWHostKeys
+        $exe = Join-Path $bin 'sshd.exe'
+        & $exe -t
+        if ($LASTEXITCODE -ne 0) { throw "OpenSSH-Konfiguration pruefen: sshd -t meldet Fehler $LASTEXITCODE" }
+        try {
+            Set-Service -Name sshd -StartupType Automatic
+            Start-Service -Name sshd -ErrorAction Stop
+            $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(10))
+        } catch {
+            $reason = $_.Exception.GetBaseException().Message
+            $events = @(Get-WinEvent -FilterHashtable @{LogName='OpenSSH/Operational'; StartTime=(Get-Date).AddMinutes(-2); Level=1,2,3} -MaxEvents 3 -ErrorAction SilentlyContinue)
+            foreach ($event in $events) { Write-Warning $event.Message }
+            $listener = Get-NetTCPConnection -LocalPort 22 -State Listen -ErrorAction SilentlyContinue
+            if ($listener) { Write-Warning "TCP 22 bereits belegt, PID: $($listener.OwningProcess)" }
+            throw "OpenSSH-Start fehlgeschlagen: $reason. Ereignisanzeige: OpenSSH/Operational und System pruefen."
+        }
+    }
+    $service.Refresh()
+    if ($service.Status -ne 'Running') { throw 'OpenSSH wurde wieder beendet. Ereignisanzeige pruefen.' }
+    Write-Host 'OpenSSH (sshd) laeuft. In Symcon aktualisieren und Rechner erstellen oder Messung starten.'
+}
 function Get-HWLegacyMeasurement {
     $script = @'
 $ErrorActionPreference = 'Stop'
@@ -284,7 +331,7 @@ if ($Rolle -eq 'Aktualisieren') {
     $cmd = $Matches[2]
     $pub = Read-HWKey $Matches[3]
     $next = Get-HWMeasurement
-    if ($cmd -ceq $next) { Write-Host 'Bereits aktuell'; return }
+    if ($cmd -ceq $next) { Write-Host 'Messbefehl bereits aktuell.'; Start-HWServer; return }
     $legacy=Get-HWLegacyMeasurement
     $source=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($legacy.Split(' ')[-1])).Replace("`r",'')
     $oldPrefix='powershell.exe -NoProfile -NonInteractive -EncodedCommand '
@@ -292,6 +339,7 @@ if ($Rolle -eq 'Aktualisieren') {
     if ($cmd -cnotin $known) { throw 'Unbekannter Messbefehl bleibt erhalten' }
     $record = 'from="' + $address + '",restrict,command="' + $next + '" ' + $pub
     Set-Content -LiteralPath $auth -Encoding ascii -Value $record
+    Start-HWServer
     Write-Host 'Messbefehl aktualisiert. In Symcon Jetzt aktualisieren und Instanz neu oeffnen.'
     return
 }
@@ -326,6 +374,7 @@ if ($autoPair) {
     Enable-HWSSH Server
     $hostFile = "$env:ProgramData\ssh\ssh_host_ed25519_key.pub"
     if (!(Test-Path $hostFile)) { & "$bin\ssh-keygen.exe" -A }
+    Repair-HWHostKeys
     $session = Wait-HWPair (Read-HWKey (Get-Content $hostFile -Raw))
     $Adresse = $session.Address
     $PublicKey = $session.Public
@@ -387,8 +436,7 @@ $record = 'from="' + $Adresse + '",restrict,command="' + (Get-HWMeasurement) + '
 if ((Test-Path $auth) -and (Get-Content $auth -Raw).Trim() -ne $record) { throw 'Andere authorized_keys vorhanden. Bitte manuell pruefen.' }
 if (!(Test-Path $auth)) { Set-Content -Encoding ascii -Path $auth -Value $record }
 Set-HWAccess $auth $sid $false
-Set-Service sshd -StartupType Automatic
-Start-Service sshd
+Start-HWServer
 $hostLine = Read-HWKey (Get-Content "$env:ProgramData\ssh\ssh_host_ed25519_key.pub" -Raw)
 if ($autoPair) {
     Write-Host 'Fertig. Im Konfigurator aktualisieren und Rechner erstellen.'
