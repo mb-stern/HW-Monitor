@@ -94,6 +94,7 @@ trait HWEnrollment
 
     public function PairDevice(string $nonce): string
     {
+        if ($nonce==='') { return 'Bitte einen Rechner mit Status „Gefunden“ auswählen.'; }
         $offers=json_decode($this->GetBuffer('Offers'),true) ?: [];
         $pc=$offers[$nonce] ?? null;
         $pub=$this->publicKey();
@@ -136,7 +137,7 @@ trait HWEnrollment
         return $items;
     }
 
-    private function setupButtons(array $ignored,array $existing): array
+    private function setupStatus(): array
     {
         $items=[];
         if (!$this->publicKey()) {
@@ -147,18 +148,6 @@ trait HWEnrollment
         catch (Throwable $e) { $message='Suche fehlgeschlagen. Debug prüfen.'; $this->SendDebug('Suche',$e->getMessage(),0); }
         $pending=json_decode($this->GetBuffer('Pending'),true) ?: [];
         if ($message!=='' && !$pending) { $items[]=['type'=>'Label','caption'=>$message]; }
-        foreach ($pending as $ip=>$entry) {
-            if (!isset($entry['code']) || in_array($ip,$ignored,true) || isset($existing[$ip.':22'])) { continue; }
-            $items[]=['type'=>'Label','caption'=>$entry['name'].' · '.$ip.' · Prüfcode '.$entry['code']];
-            $items[]=['type'=>'Button','caption'=>'Kopplungsversuch verwerfen · '.$ip,
-                'onClick'=>'HWC_DiscardPair($id, "'.$ip.'");'];
-        }
-        foreach (json_decode($this->GetBuffer('Offers'),true) ?: [] as $nonce=>$pc) {
-            if (($pending[$pc['ip']]['nonce'] ?? '')===$nonce) { continue; }
-            if (in_array($pc['ip'],$ignored,true) || isset($existing[$pc['ip'].':22'])) { continue; }
-            $items[]=['type'=>'Button','caption'=>'Verbinden · '.$pc['name'].' · '.self::LABELS[$pc['mode']].' · '.$pc['ip'],
-                'onClick'=>'echo HWC_PairDevice($id, "'.$nonce.'");'];
-        }
         return $items;
     }
 }

@@ -84,7 +84,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
             }
             $custom=$id ? trim((string)IPS_GetProperty($id,'DisplayName')) : '';
             return ['display'=>$custom!=='' ? $custom : $name,'version'=>$version,'name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
-                'state'=>$status,'instanceID'=>$id,'create'=>[
+                'pairToken'=>'','pendingIP'=>'','state'=>$status,'instanceID'=>$id,'create'=>[
                     'moduleID'=>self::MODULE,'name'=>$name,'configuration'=>$cfg,'noDiscovery'=>true
                 ]];
         };
@@ -114,12 +114,32 @@ class HWMonitorConfigurator extends IPSModuleStrict
         if (!$overview) {
             $overview[] = $row('Alle Rechner',['Mode'=>'overview'],0,'Erstellen');
         }
-        $setup = $this->setupButtons($ignored,$existing);
-        foreach (json_decode($this->GetBuffer('Pending'),true) ?: [] as $ip=>$pc) {
+        $setup=$this->setupStatus();
+        $pairActions=[];
+        $pending=json_decode($this->GetBuffer('Pending'),true) ?: [];
+        $canPair=$canDiscard=false;
+        if ($this->publicKey()!=='') {
+            foreach (json_decode($this->GetBuffer('Offers'),true) ?: [] as $nonce=>$pc) {
+                $ip=$pc['ip'];
+                if (isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
+                if (($pending[$ip]['nonce'] ?? '')===$nonce && ($pending[$ip]['pub'] ?? null)===$this->publicKey()) { continue; }
+                // Unpaired rows have no create configuration, including for bulk creation.
+                $computers[]=['name'=>$pc['name'],'display'=>$pc['name'],'kind'=>self::LABELS[$pc['mode']],
+                    'address'=>$ip.':22','state'=>'Gefunden','version'=>'','instanceID'=>0,
+                    'pairToken'=>$nonce,'pendingIP'=>''];
+                $existing[$ip.':22']=true;
+                $canPair=true;
+            }
+        }
+        foreach ($pending as $ip=>$pc) {
             if (($pc['pub'] ?? null)!==$this->publicKey() || isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
             $cfg = ['Mode'=>$pc['mode'],'IPAddress'=>$ip,'SSHPort'=>22,'SSHUser'=>'hwmonitor',
                 'SSHKey'=>$this->ReadPropertyString('KeyPath'),'SSHHostKey'=>$pc['key']];
-            $computers[] = $row($pc['name'],$cfg,0,'Nach Bestätigung erstellen');
+            $entry=$row($pc['name'],$cfg,0,'Nach Bestätigung erstellen');
+            $entry['pendingIP']=$ip;
+            if (isset($pc['code'])) { $entry['state']='Prüfcode '.$pc['code']; }
+            $computers[]=$entry;
+            $canDiscard=true;
             $existing[$ip.':22'] = true;
         }
         $saved = [];
@@ -135,11 +155,21 @@ class HWMonitorConfigurator extends IPSModuleStrict
                 'KnownHosts'=>$this->ReadPropertyString('HostFile')];
             $computers[] = $row(trim($entry['label'] ?? '') ?: $ip,$cfg,0,'Vorbereitet');
         }
+        if ($canPair) {
+            $pairActions[]=['type'=>'Button','caption'=>'Verbinden',
+                'onClick'=>'echo HWC_PairDevice($id, (string)($Devices["pairToken"] ?? ""));'];
+        }
+        if ($canDiscard) {
+            $pairActions[]=['type'=>'Label','caption'=>'Prüfcode am Ziel vergleichen und mit J bestätigen. Nach der Erfolgsmeldung den Rechner auswählen und erstellen.'];
+            $pairActions[]=['type'=>'Button','caption'=>'Kopplungsversuch verwerfen',
+                'onClick'=>'if ($Devices["pendingIP"] ?? "") { HWC_DiscardPair($id, $Devices["pendingIP"]); } else { echo "Zeile mit Prüfcode auswählen."; }'];
+        }
         $columns = [
             ['name'=>'display','caption'=>'Rechner','width'=>'auto'],
             ['name'=>'kind','caption'=>'Quelle','width'=>'135px'],
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
-            ['name'=>'state','caption'=>'Status','width'=>'190px']
+            ['name'=>'state','caption'=>'Status','width'=>'215px'],
+            ['name'=>'pairToken','visible'=>false],['name'=>'pendingIP','visible'=>false]
         ];
         if (array_filter(array_column($computers,'version'))) {
             $columns[]=['name'=>'version','caption'=>'Libre-Version','width'=>'210px'];
@@ -153,6 +183,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
             ...$setup
         ],'actions'=>[
             ['type'=>'Configurator','name'=>'Devices','caption'=>'Rechner','rowCount'=>max(3,min(10,count($computers))),'columns'=>$columns,'values'=>$computers],
+            ...$pairActions,
             ['type'=>'ExpansionPanel','caption'=>'Gemeinsame HTML-Kachel','expanded'=>false,'items'=>[
                 ['type'=>'Configurator','name'=>'Overview','rowCount'=>2,'columns'=>[$columns[0]],'values'=>$overview]
             ]]
