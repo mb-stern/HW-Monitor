@@ -1,4 +1,10 @@
-# Libre Hardware Monitor Modul für IP-Symcon
+# HW Monitor 3.0
+
+[Lokaler Betrieb, SSH für Windows und Linux, Gesamtübersicht und Fehlerdiagnose](../README.md)
+
+Die folgende Anleitung beschreibt die weiterhin verfügbare Betriebsart **Libre Hardware Monitor**.
+
+## Libre Hardware Monitor Modul für IP-Symcon
 Dieses Modul greift die JSON-Daten des **Libre Hardware Monitor** ab und stellt ausgewählte Sensorwerte als Variablen in **IP-Symcon** bereit.
 Die Sensoren werden automatisch ausgelesen und können komfortabel über Checkboxen im Konfigurationsformular ausgewählt werden.
 
@@ -118,6 +124,9 @@ HW_Update(12345);
 ---
 
 ### 8. Versionen
+
+**Version 3.0 (development)**
+* Lokale Abfrage und SSH für Windows und Linux, HTMLBox pro Rechner und gemeinsame Übersicht.
 
 **Version 2.2 (31.01.2026)**
 * Anpassungen zur Storekompatibilität.

@@ -1,10 +1,16 @@
 <?php
 
+require_once __DIR__.'/Probe.php';
+require_once __DIR__.'/View.php';
+
 class HWMonitor extends IPSModuleStrict
 {
+    use HWProbe, HWView;
+
     public function Create(): void
     {
         parent::Create();
+        $this->initView();
 
         // Eigenschaften
         $this->RegisterPropertyString('IPAddress', '0.0.0.0');
@@ -27,8 +33,14 @@ class HWMonitor extends IPSModuleStrict
         $this->SetTimerInterval('UpdateTimer', $intervalMs);
         $this->SendDebug('ApplyChanges', 'Timer gesetzt: ' . $intervalMs . ' ms', 0);
 
+        $this->SetBuffer('Snapshot', '');
+        if ($this->ReadPropertyString('Mode') !== 'libre') {
+            $this->Update();
+            return;
+        }
         $ip = $this->ReadPropertyString('IPAddress');
         if ($ip === '' || $ip === '0.0.0.0') {
+            $this->publish([], 'IP-Adresse fehlt');
             $this->SendDebug('ApplyChanges', 'Abbruch: IP nicht gesetzt', 0);
             return;
         }
@@ -66,7 +78,9 @@ class HWMonitor extends IPSModuleStrict
             : "Quelle: (Bitte IP-Adresse konfigurieren)";
 
         try {
-            if ($ip !== '' && $ip !== '0.0.0.0') {
+            if ($this->ReadPropertyString('Mode') !== 'libre') {
+                $urlCaption = 'Sensorliste und HTTP-Port gelten nur für Libre Hardware Monitor.';
+            } elseif ($ip !== '' && $ip !== '0.0.0.0') {
                 $data    = $this->getData();              // live abrufen
                 $options = $this->buildOptions($data);    // nur echte Sensor-Blätter
             } else {
@@ -85,7 +99,7 @@ class HWMonitor extends IPSModuleStrict
             }
         }
 
-        $values = [];
+        $values = $options ? [] : $saved;
         $posSuggest = 1;
         foreach ($options as $opt) {
             $prev = $byUID[$opt['uid']] ?? null;
@@ -101,10 +115,11 @@ class HWMonitor extends IPSModuleStrict
 
         $form = [
             'elements' => [
+                ...$this->modeFields(),
                 ['type' => 'Label', 'caption' => $urlCaption],
 
-                ['type' => 'ValidationTextBox', 'name' => 'IPAddress', 'caption' => 'IP-Adresse'],
-                ['type' => 'NumberSpinner',     'name' => 'Port',      'caption' => 'Port', 'minimum' => 1, 'maximum' => 65535],
+                ['type' => 'ValidationTextBox', 'name' => 'IPAddress', 'caption' => 'IP-Adresse oder Hostname'],
+                ['type' => 'NumberSpinner',     'name' => 'Port',      'caption' => 'Libre HTTP-Port', 'minimum' => 1, 'maximum' => 65535],
                 ['type' => 'NumberSpinner',     'name' => 'UpdateInterval', 'caption' => 'Updateintervall (Sek.)', 'minimum' => 0, 'suffix' => 's'],
 
                 [
@@ -161,7 +176,7 @@ class HWMonitor extends IPSModuleStrict
             'actions' => [
                 [
                     'type'    => 'Button',
-                    'caption' => 'Ausgewählte Sensoren aktualisieren',
+                    'caption' => 'Jetzt aktualisieren',
                     'onClick' => 'IPS_RequestAction($id, "ManualUpdate", 0);'
                 ],
                 ['type' => 'Label',  'caption' => 'Sag danke und unterstütze den Modulentwickler:'],
@@ -185,6 +200,10 @@ class HWMonitor extends IPSModuleStrict
     // ------------------------ Update ------------------------
     public function Update(): bool
 {
+    $mode = $this->ReadPropertyString('Mode');
+    if ($mode !== 'libre') {
+        return $this->updateSystem($mode);
+    }
     // --- Auswahl laden & debuggen
     $raw = $this->ReadPropertyString('SelectedSensors');
     $this->SendDebug('SelectedSensors.raw', $raw === '' ? '(empty)' : $raw, 0);
@@ -231,7 +250,7 @@ class HWMonitor extends IPSModuleStrict
             }
         }
         $this->SendDebug('Update', 'Keine aktiven Zeilen -> Cleanup, entfernt: '.$removed, 0);
-        return true;
+        return $this->publish([], 'Keine Sensoren gewählt');
     }
 
     // Auto-Positionen für pos==0
@@ -255,6 +274,7 @@ class HWMonitor extends IPSModuleStrict
     try {
         $data = $this->getData();
     } catch (Exception $e) {
+        $this->publish([], 'Libre nicht erreichbar');
         $this->SendDebug('Update.Error', $e->getMessage(), 0);
         $this->LogMessage($e->getMessage(), KL_ERROR);
         return false;
@@ -276,6 +296,7 @@ class HWMonitor extends IPSModuleStrict
 
     $seen = [];
 
+    $cards = [];
     // Für jede aktive Zeile die Vierergruppe anlegen/aktualisieren
     foreach ($activeRows as $r) {
         $uidSel  = $r['uid'];
@@ -286,6 +307,12 @@ class HWMonitor extends IPSModuleStrict
         // Payload finden (direkt oder normalisiert)
         $payload = $points[$uidSel] ?? $points[$this->normalizeUid($uidSel)] ?? null;
 
+        $v = (string)($payload['Value'] ?? '—');
+        if (preg_match('/^([0-9]+(?:[.,][0-9]+)?)\s*%$/', trim($v), $m)) {
+            $v = (float)str_replace(',', '.', $m[1]);
+        }
+        $cards[] = [$caption ?: ($payload['Text'] ?? $uidSel), $v,
+            'Min '.($payload['Min'] ?? '—').' · Max '.($payload['Max'] ?? '—')];
         if ($payload === null) {
             // Platzhalter-Payload, falls Quelle nicht (mehr) existiert
             $payload = [
@@ -354,7 +381,7 @@ class HWMonitor extends IPSModuleStrict
     }
 
     $this->SendDebug('Update.Done', 'ok', 0);
-    return true;
+    return $this->publish($cards);
 }
 
     // ------------------------ Datenerfassung ------------------------
@@ -373,7 +400,7 @@ class HWMonitor extends IPSModuleStrict
             throw new Exception("HTTP-Fehler beim Abruf von {$url}");
         }
         $data = json_decode($content, true);
-        if ($data === null) {
+        if (!is_array($data)) {
             throw new Exception("Ungültiges JSON von {$url}");
         }
         return $data;
@@ -504,6 +531,7 @@ class HWMonitor extends IPSModuleStrict
     private function createVariableProfiles(): void
     {
         $profiles = [
+            'HW.Percent' => [2, 0, 100, 0.1, 1, ' %'],
             'HW.Clock' => [2, 0, 6000, 1, 0, ' MHz'],
             'HW.Data'  => [2, 0, 4096, 1, 1, ' GB'],
             'HW.Temp'  => [2, -40, 125, 1, 0, ' °C'],
