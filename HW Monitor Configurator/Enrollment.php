@@ -103,7 +103,11 @@ trait HWEnrollment
 
     private function setupButtons(array $ignored,array $existing): array
     {
-        $items=[['type'=>'Label','caption'=>'Windows: PowerShell ISE als Administrator, F5. Linux: sudo bash hwmonitor.sh. Ohne Parameter startet die Kopplung.']];
+        $items=[
+            ['type'=>'Label','caption'=>'Windows meldet „nicht digital signiert“? Erst Quelle und Datei prüfen. Dann im Download-Ordner Rechtsklick auf HWMonitor.ps1 → Eigenschaften → Allgemein.'],
+            ['type'=>'Label','caption'=>'Unter Sicherheit „Zulassen“ anhaken → Übernehmen → OK. Die PowerShell-Richtlinie bleibt unverändert.'],
+            ['type'=>'Label','caption'=>'Windows PowerShell ISE als Administrator öffnen, Skript laden und F5 drücken. Linux: sudo bash hwmonitor.sh.']
+        ];
         foreach (['HWMonitor.ps1'=>'Windows','hwmonitor.sh'=>'Linux'] as $file=>$label) {
             $items[]=['type'=>'Button','caption'=>$label.' herunterladen','download'=>$file,
                 'onClick'=>'echo HWC_SetupDownload($id, "'.$file.'");'];

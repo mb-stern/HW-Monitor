@@ -7,7 +7,10 @@ Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst 
 Der **HW Monitor Configurator** sucht gezielt nach offenen Einrichtungsskripten im lokalen Netz. Beide Downloads sind allgemein verwendbar und laufen nicht ab. Der lokale Symcon-Server und Libre-Instanzen brauchen keine SSH-Einrichtung.
 
 1. **Einmalig am Symcon-Server** benötigt der Symcon-Dienst einen OpenSSH-Client und Zugriff auf `nas` und `nas.pub`. Wenn **Rechner suchen (mDNS)** sichtbar ist, wurde das Schlüsselpaar gefunden. Sonst im Skriptordner als Administrator `.\HWMonitor.ps1 -Rolle Server` oder unter Linux `sudo bash hwmonitor.sh Server` ausführen. Ein vollständiges vorhandenes Schlüsselpaar bleibt erhalten.
-2. **Am Zielrechner** das passende Skript aus dem Konfigurator herunterladen und prüfen. Unter Windows in der 64-Bit Windows PowerShell ISE als Administrator öffnen und **F5** drücken. Unter Linux mit systemd und Python ab 3.7 im Downloadordner `sudo bash hwmonitor.sh` ausführen. Das Skript kann OpenSSH installieren und Hostschlüssel erzeugen. Das Fenster offen lassen.
+2. **Am Zielrechner** das passende Skript aus dem Konfigurator herunterladen. Vor dem Start Quelle und Datei prüfen. Das Skript kann OpenSSH installieren und Hostschlüssel erzeugen. Das Fenster nach dem Start offen lassen.
+   - **Windows** – Die 64-Bit Windows PowerShell ISE als Administrator öffnen, `HWMonitor.ps1` laden und **F5** drücken.
+   - **Bei der Windows-Meldung „nicht digital signiert“** im Download-Ordner mit der rechten Maustaste auf `HWMonitor.ps1` klicken. Unter **Eigenschaften → Allgemein → Sicherheit** das Häkchen bei **Zulassen** setzen. Mit **Übernehmen → OK** bestätigen und das Skript in der ISE erneut mit **F5** starten. Die Freigabe gilt nur für diese Datei. Die PowerShell-Richtlinie bleibt unverändert. Fehlt **Zulassen** oder bleibt die Sperre bestehen, die geltenden Richtlinien prüfen.
+   - **Linux** – Mit systemd und Python ab 3.7 im Downloadordner `sudo bash hwmonitor.sh` ausführen.
 3. **In Symcon** auf **Rechner suchen (mDNS)** und beim passenden Namen und der richtigen IP auf **Verbinden** klicken. Die Suchergebnisse werden bei jeder Suche ersetzt. Ausgeblendete IPs und bestehende SSH-Ziele auf Port 22 werden übersprungen.
 4. **Am Zielrechner** Server-IP und alle zwölf Zeichen des Prüfcodes mit Symcon vergleichen. Nur bei Übereinstimmung mit **J** bestätigen. Andernfalls abbrechen. Das Skript richtet das eingeschränkte Konto `hwmonitor` und den automatischen SSH-Start ein.
 5. **Nach der Erfolgsmeldung am Ziel** in Symcon **Aktualisieren**, Rechner auswählen und **Erstellen**. Die Zeile „Nach Bestätigung erstellen“ zeigt einen Verbindungsversuch. Erst die erste SSH-Abfrage prüft die Verbindung. Bei Abbruch **Kopplungsversuch verwerfen** wählen und bei Bedarf neu suchen. Verwerfen entfernt nur den Vorschlag in Symcon. Es entzieht keinen bereits erteilten SSH-Zugriff.
@@ -29,7 +32,7 @@ Im Konfigurator **Windows herunterladen** oder **Linux herunterladen** wählen. 
 | Ziel | Einmal auf jedem überwachten Rechner | `.\HWMonitor.ps1 -Rolle Ziel` | `sudo bash hwmonitor.sh Ziel` |
 | Verbinden | Pro Ziel wieder auf dem Symcon-Server | `.\HWMonitor.ps1 -Rolle Verbinden` | `sudo bash hwmonitor.sh Verbinden` |
 
-[Windows-Skript](HWMonitor.ps1) · [Linux-Skript](hwmonitor.sh). Über **Download raw file** speichern. Vor dem Start prüfen. Unter Windows kann eine heruntergeladene, überprüfte Datei über Eigenschaften → Zulassen freigegeben werden. Gruppenrichtlinien beachten. In der PowerShell ISE kannst du die Datei öffnen und mit F5 starten. Ohne Parameter startet die mDNS-Kopplung. Für die manuelle Einrichtung die Rolle ausdrücklich angeben. Die Befehle in der Tabelle setzen voraus, dass du im Ordner der Skripte bist.
+[Windows-Skript](HWMonitor.ps1) · [Linux-Skript](hwmonitor.sh). Über **Download raw file** speichern. Vor dem Start prüfen. Bei einer Windows-Signaturmeldung die Hinweise in Schritt 2 oben beachten. Ohne Parameter startet die mDNS-Kopplung. Für die manuelle Einrichtung die Rolle ausdrücklich angeben. Die Befehle in der Tabelle setzen voraus, dass du im Ordner der Skripte bist.
 
 ## 1. Server
 

@@ -94,7 +94,9 @@ try {
         assert(!$method->invoke($m,$packet,$id,'8.8.8.8:5353'));
         assert(!$method->invoke($m,$packet."\n",$id,$peer));
         $m->SetBuffer('Offers',json_encode([$nonce=>$pc]));
-        assert(str_contains(formFor($m)['elements'][5]['caption'],'suchen'));
+        $captions=array_column(formFor($m)['elements'],'caption');
+        assert(in_array('Rechner suchen (mDNS)',$captions,true));
+        assert(str_contains(implode(' ',$captions),'„Zulassen“'));
         assert(str_contains(json_encode(formFor($m)),'Verbinden \u00b7 DELL'));
         $m->SetBuffer('Pending',json_encode([$pc['ip']=>$pc+['pub'=>$pub]]));
         $rows=formFor($m)['actions'][0]['values'];
