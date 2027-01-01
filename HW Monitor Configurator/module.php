@@ -42,6 +42,25 @@ class HWMonitorConfigurator extends IPSModuleStrict
         }
     }
 
+    private const SETUP_HASHES = [
+        'HWMonitor.ps1'=>'9e584d3fbe4c18cd854d5d3cd10b525bbbdaf0903a30f7bd939b01aa4a3967cc',
+        'hwmonitor.sh'=>'16578b4143287bf04fee881c05d09f65185aa4ea2c37675c26e7d1b8ce317207'
+    ];
+
+    public function SetupDownload(string $filename): string
+    {
+        if (!isset(self::SETUP_HASHES[$filename])) {
+            return 'Unbekannte Datei.';
+        }
+        $url = 'https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/'.$filename;
+        $context = stream_context_create(['http'=>['timeout'=>8, 'follow_location'=>0]]);
+        $body = @file_get_contents($url,false,$context,0,131072);
+        if ($body === false || !hash_equals(self::SETUP_HASHES[$filename],hash('sha256',$body))) {
+            return 'Download fehlgeschlagen oder Datei geändert. Bitte Modul aktualisieren oder die GitHub-Anleitung öffnen.';
+        }
+        return 'data:text/plain;base64,'.base64_encode($body);
+    }
+
     public function GetConfigurationForm(): string
     {
         $computers = [];
@@ -103,11 +122,16 @@ class HWMonitorConfigurator extends IPSModuleStrict
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
             ['name'=>'state','caption'=>'Letzte Abfrage','width'=>'190px']
         ];
-        $setup = dirname(__DIR__).DIRECTORY_SEPARATOR.'setup';
         return json_encode(['elements'=>[
             ['type'=>'Label','caption'=>'Dieser Server und bestehende Instanzen sind bereits in der Liste. Für weitere Rechner einmalig SSH einrichten.'],
             ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung','expanded'=>false,'items'=>[
-                ['type'=>'Label','caption'=>'Die Skripte liegen auf dem Symcon-Server in '.$setup],
+                ['type'=>'Label','caption'=>'Passendes Skript von GitHub herunterladen, prüfen und auf dem jeweiligen Rechner ausführen.'],
+                ['type'=>'Button','caption'=>'Windows herunterladen (.ps1)','download'=>'HWMonitor.ps1',
+                 'onClick'=>'echo HWC_SetupDownload($id, "HWMonitor.ps1");'],
+                ['type'=>'Button','caption'=>'Linux herunterladen (.sh)','download'=>'hwmonitor.sh',
+                 'onClick'=>'echo HWC_SetupDownload($id, "hwmonitor.sh");'],
+                ['type'=>'Button','caption'=>'Anleitung und Quellcode auf GitHub','link'=>true,
+                 'onClick'=>'echo "https://github.com/mb-stern/HW-Monitor/tree/development/docs/setup";'],
                 ['type'=>'Label','caption'=>'Windows: HWMonitor.ps1 in der PowerShell ISE als Administrator öffnen und F5 drücken.'],
                 ['type'=>'Label','caption'=>'Linux: im Skriptordner sudo bash hwmonitor.sh ausführen.'],
                 ['type'=>'Label','caption'=>'1. Auf dem Symcon-Server „Server“ wählen. Die öffentliche Schlüsselzeile kopieren.'],

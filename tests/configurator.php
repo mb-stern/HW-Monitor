@@ -53,3 +53,13 @@ try {
     assert(count(formFor($m)['actions'][0]['values'])===3);
 } finally { unlink($file); }
 echo "Configurator OK\n";
+
+$buttons = $form['elements'][1]['items'];
+assert(array_column($buttons,'download') === ['HWMonitor.ps1','hwmonitor.sh']);
+assert(!str_contains(json_encode($buttons), 'ProgramData'));
+assert($m->SetupDownload('../README.md') === 'Unbekannte Datei.');
+$hashes=(new ReflectionClass($m))->getConstant('SETUP_HASHES');
+foreach ($hashes as $name=>$sha) {
+    assert(hash_file('sha256',__DIR__.'/../docs/setup/'.$name)===$sha);
+}
+echo "Downloads OK\n";

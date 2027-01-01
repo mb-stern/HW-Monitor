@@ -2,7 +2,7 @@
 
 [Lokaler Betrieb, SSH für Windows und Linux, Gesamtübersicht und Fehlerdiagnose](../README.md)
 
-[Konfigurator und Installationsskripte](../setup/README.md). Vorhandene Libre-Instanzen erkennt der Konfigurator beim Öffnen automatisch.
+[Konfigurator und Installationsskripte](../docs/setup/README.md). Vorhandene Libre-Instanzen erkennt der Konfigurator beim Öffnen automatisch.
 
 Die folgende Anleitung beschreibt die weiterhin verfügbare Betriebsart **Libre Hardware Monitor**.
 

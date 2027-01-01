@@ -2,7 +2,7 @@
 
 Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und deren HTMLBox in die Visualisierung aufnehmen.
 
-Für neue SSH-Ziele die beiden folgenden Skripte herunterladen oder den Ordner `setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
+Für neue SSH-Ziele im Konfigurator **Rechner vorbereiten – Anleitung** öffnen und **Windows herunterladen (.ps1)** oder **Linux herunterladen (.sh)** wählen. Symcon lädt das Skript von GitHub und prüft vor der Ausgabe die SHA-256-Prüfsumme. Der Download startet keine Installation. Alternativ den Ordner `docs/setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
 
 | Rolle | Wo ausführen? | Windows PowerShell (64 Bit, Administrator) | Linux mit Bash und systemd |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Zuerst die feste IPv4-Adresse des **Symcon-Servers** und dann den öffentlichen 
 
 - Windows mit Standardprofilen unter `C:\Users` und OpenSSH als optionaler Windows-Komponente. Das Konto erhält ein zufälliges Kennwort und Zugriff auf Leistungsdaten. Das Skript begrenzt eine neu eingerichtete SSH-Firewallregel auf die Server-IP. Vorhandene Regeln eigenständig prüfen.
 - Linux mit systemd und apt oder dnf. Bei anderen Distributionen OpenSSH zuvor installieren. Vorhandene Firewallregeln werden unter Linux nicht geändert. TCP 22 nur vom Symcon-Server zulassen. Keine Portweiterleitung aus dem Internet einrichten.
-- Das Setup verwendet Port 22. Individuelle Ports, andere Benutzernamen, vorhandene eigene SSH-Konten oder getrennte Schlüssel pro Rechner über die [manuelle Einrichtung](../README.md) konfigurieren. Bei Änderung der Server-IP oder des Messbefehls muss der hinterlegte Eintrag in authorized_keys geprüft und gegebenenfalls manuell angepasst werden.
+- Das Setup verwendet Port 22. Individuelle Ports, andere Benutzernamen, vorhandene eigene SSH-Konten oder getrennte Schlüssel pro Rechner über die [manuelle Einrichtung](../../README.md) konfigurieren. Bei Änderung der Server-IP oder des Messbefehls muss der hinterlegte Eintrag in authorized_keys geprüft und gegebenenfalls manuell angepasst werden.
 
 Die am Ende ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche **Hostschlüssel des Zielrechners**. Sie unterscheidet sich vom Schlüssel aus Schritt 1. Direkt vom jeweiligen Ziel über einen vertrauenswürdigen Weg übernehmen.
 

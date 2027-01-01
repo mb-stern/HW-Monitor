@@ -2,10 +2,16 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
+## Installationsskripte
+
+[Windows – HWMonitor.ps1](docs/setup/HWMonitor.ps1) · [Linux – hwmonitor.sh](docs/setup/hwmonitor.sh) · [Anleitung](docs/setup/README.md)
+
+Im Konfigurator unter **Rechner vorbereiten – Anleitung** das passende Skript herunterladen. Auf GitHub alternativ die jeweilige Datei öffnen und **Download raw file** wählen.
+
 ## In drei Schritten zum ersten Rechner
 
 1. Den **HW Monitor Configurator** öffnen. Den Symcon-Server kannst du direkt auswählen und erstellen. Bestehende Libre- und SSH-Instanzen werden mit ihrer bisherigen ID angezeigt.
-2. Für einen weiteren Rechner **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
+2. Für einen weiteren Rechner **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](docs/setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
 3. Im Konfigurator **Aktualisieren**, den vorbereiteten Rechner auswählen und erstellen. Für die gemeinsame Übersicht **Gemeinsame HTML-Kachel** aufklappen und **Alle Rechner** erstellen.
 
 Symcon startet die Abfragen selbst, standardmäßig alle 30 Sekunden. Für eine sofortige Messung in der Rechnerinstanz **Jetzt aktualisieren** drücken. Die Schaltfläche **Aktualisieren** im Konfigurator liest die Liste und die letzten Messergebnisse neu ein. Die Zielrechner antworten auf Anfragen. Sie müssen keine Daten eigenständig senden.
