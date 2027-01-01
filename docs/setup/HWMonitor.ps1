@@ -16,8 +16,11 @@ function Read-HWKey([string]$Value) {
     return "ssh-ed25519 $blob"
 }
 function Enable-HWSSH([string]$Part) {
+    Write-Host "Pruefe, ob OpenSSH $Part installiert ist ..."
     $feature = Get-WindowsCapability -Online -Name "OpenSSH.$Part~~~~0.0.1.0"
     if ($feature.State -ne 'Installed') {
+        Write-Host "Windows installiert OpenSSH $Part. Das kann mehrere Minuten dauern, auch ohne sichtbaren Fortschritt."
+        Write-Host 'Bitte das Fenster offen lassen und das Skript nicht erneut starten.'
         $result = Add-WindowsCapability -Online -Name $feature.Name
         if ($result.RestartNeeded) { throw 'Neu starten und Setup wiederholen' }
     }

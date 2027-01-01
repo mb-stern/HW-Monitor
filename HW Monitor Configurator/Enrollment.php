@@ -106,7 +106,8 @@ trait HWEnrollment
         $items=[
             ['type'=>'Label','caption'=>'Windows meldet „nicht digital signiert“? Erst Quelle und Datei prüfen. Dann im Download-Ordner Rechtsklick auf HWMonitor.ps1 → Eigenschaften → Allgemein.'],
             ['type'=>'Label','caption'=>'Unter Sicherheit „Zulassen“ anhaken → Übernehmen → OK. Die PowerShell-Richtlinie bleibt unverändert.'],
-            ['type'=>'Label','caption'=>'Windows PowerShell ISE als Administrator öffnen, Skript laden und F5 drücken. Linux: sudo bash hwmonitor.sh.']
+            ['type'=>'Label','caption'=>'Windows PowerShell ISE als Administrator öffnen, Skript laden und F5 drücken. Linux: sudo bash hwmonitor.sh.'],
+            ['type'=>'Label','caption'=>'Die erste Installation von OpenSSH unter Windows kann mehrere Minuten dauern, auch ohne sichtbaren Fortschritt. Das Fenster offen lassen und das Skript nicht erneut starten.']
         ];
         foreach (['HWMonitor.ps1'=>'Windows','hwmonitor.sh'=>'Linux'] as $file=>$label) {
             $items[]=['type'=>'Button','caption'=>$label.' herunterladen','download'=>$file,
