@@ -36,6 +36,12 @@ Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine H
 
 Die installierte Libre-Version kommt aus `/data.json`. Wenn das Feld `Version` fehlt, erscheint **Unbekannt**. Beim Start einer konfigurierten Libre-Instanz vergleicht das Modul die Version mit dem [aktuellen stabilen GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Weitere Prüfungen erfolgen bei aktiven Messzyklen nach 24 Stunden, bei Fehlern frühestens nach einer Stunde. Das Ergebnis erscheint in der Instanz und im Konfigurator. GitHub erhält bei der Abfrage keine Sensordaten. Es werden keine Updates installiert.
 
+## Eigene Namen · Build 8
+
+Im Formular jeder Rechnerinstanz steht oben **Eigener Name des Rechners**. Der Name erscheint im Konfigurator, auf der Einzelkachel und in der Gesamtübersicht. Ohne Eingabe gilt der Instanzname aus dem Objektbaum.
+
+In der Sensorliste unter **Eigener Name** lässt sich jeder Messwert separat benennen. Nach **Übernehmen** zeigt die Kachel den gewählten Text. Eine neue Variable erhält den Namen bei ihrer Erstellung. Bestehende Objektnamen und IDs bleiben erhalten. Ein leeres Feld setzt die Anzeige auf den ursprünglichen Namen zurück. Die Gesamtübersicht aktualisiert sich beim nächsten Abruf.
+
 ## Darstellung und Vollbild · Build 7
 
 Die Kachel übernimmt Farben, Schrift und Abstände der Symcon-Visualisierung. Ab Symcon 9.1 ist Maximieren aktiviert, sofern die Vollbildkonstante im SDK verfügbar ist. Auf älteren Versionen ab 8.1 bleibt die normale HTML-SDK-Kachel aktiv. Das Layout passt sich an die verfügbare Breite an.

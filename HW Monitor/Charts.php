@@ -12,6 +12,23 @@ trait HWCharts
         $this->SetVisualizationType($full ? constant('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN') : INSTANCE_VISUALIZATION_TYPE_HTML);
     }
 
+    private function endpointField(): array
+    {
+        return ['type'=>'ValidationTextBox','name'=>'DisplayName','caption'=>'Eigener Name des Rechners (optional)'];
+    }
+
+    private function aliasColumn(): array
+    {
+        return ['name'=>'alias','caption'=>'Eigener Name','width'=>'170px','save'=>true,
+            'edit'=>['type'=>'ValidationTextBox']];
+    }
+
+    private function sensorName(array $row,string $fallback): string
+    {
+        $alias=trim((string)($row['alias'] ?? ''));
+        return $alias!=='' ? $alias : $fallback;
+    }
+
     private function styleColumn(): array
     {
         $options=[];
@@ -30,11 +47,12 @@ trait HWCharts
 
     private function sshRows(): array
     {
-        $saved=array_column(json_decode($this->ReadPropertyString('SSHCharts'),true) ?: [],'style','ident');
+        $saved=array_column(json_decode($this->ReadPropertyString('SSHCharts'),true) ?: [],null,'ident');
         $rows=[];
         foreach (self::SSH_LABELS as $ident=>$label) {
-            $style=$saved[$ident] ?? ($ident==='Uptime' ? 'value' : 'bar');
-            $rows[]=compact('ident','label','style');
+            $alias=(string)($saved[$ident]['alias'] ?? '');
+            $style=$saved[$ident]['style'] ?? ($ident==='Uptime' ? 'value' : 'bar');
+            $rows[]=compact('ident','label','alias','style');
         }
         return $rows;
     }
@@ -47,7 +65,7 @@ trait HWCharts
             $n=$values[$id];
             $isTime=$id==='Uptime';
             $text=$isTime ? sprintf('%d T %02d h %02d min',intdiv($n,86400),intdiv($n,3600)%24,intdiv($n,60)%60) : $n;
-            $cards[]=[$r['label'],$text,'',$r['style'],$n,$isTime?'s':'%',$id];
+            $cards[]=[$this->sensorName($r,$r['label']),$text,'',$r['style'],$n,$isTime?'s':'%',$id];
         }
         return $cards;
     }

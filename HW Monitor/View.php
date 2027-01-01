@@ -12,6 +12,7 @@ trait HWView
 
     private function initView(): void
     {
+        $this->RegisterPropertyString('DisplayName','');
         $this->RegisterPropertyBoolean('IncludeOverview', true);
         $this->RegisterPropertyString('DeviceMAC', '');
         $this->RegisterPropertyString('Mode', 'libre');
@@ -79,10 +80,15 @@ trait HWView
         if (!in_array($mode, ['windows','linux'], true)) {
             return $this->publish([], 'Betriebsart prüfen');
         }
-        foreach (['CPU'=>'CPU', 'RAM'=>'Arbeitsspeicher', 'Disk'=>'Systemlaufwerk'] as $id=>$name) {
-            $this->RegisterVariableFloat($id, $name, 'HW.Percent', 0);
+        foreach ($this->sshRows() as $sensor) {
+            $id=$sensor['ident'];
+            $name=$this->sensorName($sensor,$sensor['label']);
+            if ($id==='Uptime') {
+                $this->RegisterVariableInteger($id,$name.' (s)','',0);
+            } else {
+                $this->RegisterVariableFloat($id,$name,'HW.Percent',0);
+            }
         }
-        $this->RegisterVariableInteger('Uptime', 'Betriebszeit (s)', '', 0);
         $this->RegisterVariableBoolean('Available', 'Messung erfolgreich', '', 0);
         try {
             $values = $this->readProbe($mode);
@@ -110,7 +116,8 @@ trait HWView
             if ($stamp && $interval>0 && time()-$stamp>max(45,3*$interval)) { $status='Messung veraltet'; }
             $good=$status==='';
             $ok+=(int)$good;
-            $title=$esc(IPS_GetName($id));
+            $custom=trim($id===$this->InstanceID ? $this->ReadPropertyString('DisplayName') : (string)IPS_GetProperty($id,'DisplayName'));
+            $title=$esc($custom!=='' ? $custom : IPS_GetName($id));
             $source=$esc(self::MODES[$mode] ?? $mode);
             $when=$stamp ? date('H:i:s',$stamp) : '—';
             $info=$esc($good ? ($interval ? 'Aktuell' : 'Manuell') : $status);

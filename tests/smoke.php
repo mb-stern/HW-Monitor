@@ -2,7 +2,7 @@
 // Run with php -d zend.assertions=1 -d assert.exception=1 tests/smoke.php
 class IPSModuleStrict {
     public int $InstanceID = 1;
-    public array $props = ['Mode'=>'local','ChartMinutes'=>60,'SSHCharts'=>'[]','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
+    public array $props = ['Mode'=>'local','DisplayName'=>'','ChartMinutes'=>60,'SSHCharts'=>'[]','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
         'SSHKey'=>'','KnownHosts'=>'','SSHPort'=>22, 'SSHUser'=>'hwmonitor'];
     public array $values = [];
     public array $registered=[];
@@ -44,7 +44,7 @@ function Sys_GetHardDiskInfo(){return [
 ];}
 function Sys_GetNetworkInfo(){return [['IP'=>'10.0.1.7','MAC'=>'01:02:03:04:05:06','InTotal'=>$GLOBALS['inBytes'] ?? 12345,'OutTotal'=>9999]];}
 function Sys_GetBattery(){return ['HasBattery'=>true,'BatteryLevel'=>88,'BatteryRemainingTime'=>-1];}
-function IPS_GetProperty($id,$key){if ($key==='IncludeOverview') return $id!==($GLOBALS['excluded'] ?? 0); return $key==='Mode' ? [1=>'local',2=>'linux',3=>'windows',4=>'overview'][$id] : 30;}
+function IPS_GetProperty($id,$key){if ($key==='DisplayName') return $GLOBALS['names'][$id] ?? '';if ($key==='IncludeOverview') return $id!==($GLOBALS['excluded'] ?? 0); return $key==='Mode' ? [1=>'local',2=>'linux',3=>'windows',4=>'overview'][$id] : 30;}
 function IPS_GetName($id){return [1=>'Symcon · Windows',2=>'Linux <NAS>',3=>'Büro-PC'][$id];}
 function IPS_GetInstanceListByModuleID($id){return [1,2,3,4];}
 function HW_Snapshot($id){
@@ -220,3 +220,31 @@ assert($m->Update());
 assert(str_contains($m->tile,'reading trend'));
 assert(str_contains($m->GetVisualizationTile(),'--accent-color'));
 echo "Charts and fullscreen OK\n";
+
+$m->props['DisplayName']='  Büro <West>  ';
+$m->props['LocalSensors']='[{"ident":"CPU","style":"gauge","tile":true,"variable":true,"alias":"Rechenlast"}]';
+assert($m->Update());
+assert(str_contains($m->tile,'Büro &lt;West&gt;') && str_contains($m->tile,'Rechenlast'));
+assert(str_contains($m->tile,'class="dial"'));
+assert(str_contains($m->GetConfigurationForm(),'Rechenlast'));
+$m->props['Mode']='linux';
+$m->props['SSHCharts']='[{"ident":"CPU","style":"bar","alias":"SSH-Last"}]';
+$ssh=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+assert($ssh[0][0]==='SSH-Last' && $ssh[1][0]==='Arbeitsspeicher');
+$m->props['Mode']='libre';
+$entries=json_decode($m->props['SelectedSensors'],true);
+foreach ($entries as &$r) { $r['alias']='Server & Last'; }
+unset($r);
+$m->props['SelectedSensors']=json_encode($entries);
+assert($m->Update() && str_contains($m->tile,'Server &amp; Last'));
+assert(str_contains($m->GetConfigurationForm(),'Server & Last'));
+$m->props['DisplayName']='   ';
+foreach ($entries as &$r) { $r['alias']=''; }
+unset($r);
+$m->props['SelectedSensors']=json_encode($entries);
+assert($m->Update() && str_contains($m->tile,'Test &lt;PC&gt;') && str_contains($m->tile,'Symcon · Windows'));
+$GLOBALS['names'][1]='Server am Fenster';
+$m->props['Mode']='overview';
+$m->InstanceID=4;
+assert($m->Update() && str_contains($m->tile,'Server am Fenster'));
+echo "Names OK\n";

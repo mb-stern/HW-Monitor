@@ -97,7 +97,7 @@ class HWMonitor extends IPSModuleStrict
                     'rowCount'=>4,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                     'columns'=>[
                         ['name'=>'label','caption'=>'Sensor','width'=>'auto','save'=>false],
-                        $this->styleColumn(),
+                        $this->aliasColumn(), $this->styleColumn(),
                         ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
                     ],'values'=>$this->sshRows()];
             }
@@ -122,6 +122,7 @@ class HWMonitor extends IPSModuleStrict
             $previous=$rows[$key] ?? [];
             $rows[$key]=[
                 'style'=>($previous['style'] ?? '') ?: (str_contains($opt['reading'],'%') ? 'bar' : 'value'),
+                'alias'=>(string)($previous['alias'] ?? ''),
                 'active'=>(bool)($previous['active'] ?? false),
                 'pos'=>($previous['pos'] ?? 0)>0 ? $previous['pos'] : $next++
             ] + $opt;
@@ -152,7 +153,7 @@ class HWMonitor extends IPSModuleStrict
                     ['name'=>'active','caption'=>'Aktiv','width'=>'72px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'caption','caption'=>'Sensor','width'=>'auto','save'=>true],
                     ['name'=>'reading','caption'=>'Messwert','width'=>'155px','save'=>false],
-                    $this->styleColumn(),
+                    $this->aliasColumn(), $this->styleColumn(),
                     ['name'=>'type','caption'=>'Typ','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'pos','caption'=>'Position','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'uid','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
@@ -161,6 +162,7 @@ class HWMonitor extends IPSModuleStrict
         } else {
             $actions[]=['type'=>'Button','caption'=>'Jetzt aktualisieren','onClick'=>'IPS_RequestAction($id, "ManualUpdate", 0);'];
         }
+        if ($mode!=='overview') { array_unshift($fields,$this->endpointField()); }
         return json_encode(['elements'=>$fields,'actions'=>$actions],JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
@@ -194,6 +196,8 @@ class HWMonitor extends IPSModuleStrict
             $point=$points[$uid] ?? null;
             $label=trim(preg_replace('/\s*\[[^\]]*\]\s*$/u','',$row['caption'])) ?: ($point['Text'] ?? $uid);
             $label=preg_replace('/^Sensor\s*›\s*/u','',$label);
+            $path=$label;
+            $label=$this->sensorName($row,$label);
             $raw=$point['Value'] ?? null;
             $unit=null;
             $number=$this->parseNumberWithUnit($raw,$unit);
@@ -214,7 +218,7 @@ class HWMonitor extends IPSModuleStrict
             foreach (['Text','Min','Max'] as $field) {
                 $old=$this->identFor($pos,$field);
                 if (@IPS_GetObjectIDByIdent($old,$this->InstanceID)) {
-                    $value=$field==='Text' ? $label : $this->parseNumberWithUnit($point[$field]);
+                    $value=$field==='Text' ? $path : $this->parseNumberWithUnit($point[$field]);
                     if ($value!==null) { $this->SetValue($old,$value); }
                 }
             }
@@ -335,6 +339,7 @@ class HWMonitor extends IPSModuleStrict
         $rows = [];
         foreach ($raw as $r) {
             $rows[] = [
+                'alias'   => (string)($r['alias'] ?? ''),
                 'style'   => (string)($r['style'] ?? ''),
                 'active'  => (bool)($r['active'] ?? false),
                 'pos'     => (int)($r['pos'] ?? 0),

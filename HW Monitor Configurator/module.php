@@ -79,7 +79,8 @@ class HWMonitorConfigurator extends IPSModuleStrict
             if ($id && $cfg['Mode']==='libre' && function_exists('HW_LibreVersion')) {
                 try { $version=HW_LibreVersion($id); } catch (Throwable $e) { $version='Unbekannt'; }
             }
-            return ['version'=>$version,'name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
+            $custom=$id ? trim((string)IPS_GetProperty($id,'DisplayName')) : '';
+            return ['display'=>$custom!=='' ? $custom : $name,'version'=>$version,'name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
                 'state'=>$status,'instanceID'=>$id,'create'=>[
                     'moduleID'=>self::MODULE,'name'=>$name,'configuration'=>$cfg,'noDiscovery'=>true
                 ]];
@@ -124,7 +125,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
             $computers[] = $row(trim($entry['label'] ?? '') ?: $ip,$cfg,0,'Vorbereitet');
         }
         $columns = [
-            ['name'=>'name','caption'=>'Rechner','width'=>'auto'],
+            ['name'=>'display','caption'=>'Rechner','width'=>'auto'],
             ['name'=>'kind','caption'=>'Quelle','width'=>'135px'],
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
             ['name'=>'state','caption'=>'Letzte Abfrage','width'=>'190px']

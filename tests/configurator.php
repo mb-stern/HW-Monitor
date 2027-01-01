@@ -14,7 +14,7 @@ require __DIR__.'/../HW Monitor Configurator/module.php';
 function IPS_GetInstanceListByModuleID($id){return [101,102,103];}
 function IPS_GetName($id){return "Rechner $id";}
 function IPS_GetProperty($id,$key){
-    return ['UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22][$key];
+    return ['DisplayName'=>$id===101?'Wohnzimmer':'','UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22][$key];
 }
 function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>$id===101?'Keine Sensoren gewählt':'']); }
 function HW_LibreVersion($id){return '0.9.5 → Update 0.9.6';}
@@ -49,6 +49,7 @@ try {
     assert($rows[5]['create']['configuration']['Mode']==='linux');
     assert($form['actions'][1]['items'][0]['values'][0]['create']['configuration']['Mode']==='overview');
     $m->props['Ignore']='10.0.0.2,192.168.1.102';
+    assert($rows[1]['display']==='Wohnzimmer' && $rows[2]['display']==='Rechner 102');
     assert($rows[1]['state']==='Sensoren auswählen' && str_contains($rows[1]['version'],'0.9.6'));
     assert(count(formFor($m)['actions'][0]['values'])===4);
     $m->props['HostFile']='';
