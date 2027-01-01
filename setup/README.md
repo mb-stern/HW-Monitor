@@ -1,0 +1,49 @@
+# Installation mit dem HW Monitor Konfigurator
+
+Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und deren HTMLBox in die Visualisierung aufnehmen.
+
+Für neue SSH-Ziele die beiden folgenden Skripte herunterladen oder den Ordner `setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
+
+| Rolle | Wo ausführen? | Windows PowerShell (64 Bit, Administrator) | Linux mit Bash und systemd |
+|---|---|---|---|
+| Server | Einmal auf dem Symcon-Server | `.\HWMonitor.ps1 -Rolle Server` | `sudo bash hwmonitor.sh Server` |
+| Ziel | Einmal auf jedem überwachten Rechner | `.\HWMonitor.ps1 -Rolle Ziel` | `sudo bash hwmonitor.sh Ziel` |
+| Verbinden | Pro Ziel wieder auf dem Symcon-Server | `.\HWMonitor.ps1 -Rolle Verbinden` | `sudo bash hwmonitor.sh Verbinden` |
+
+[Windows-Skript](HWMonitor.ps1) · [Linux-Skript](hwmonitor.sh). Über **Download raw file** speichern. Vor dem Start prüfen. Unter Windows kann eine heruntergeladene, überprüfte Datei über Eigenschaften → Zulassen freigegeben werden. Gruppenrichtlinien beachten. In der PowerShell ISE kannst du die Datei öffnen und mit F5 starten. Ohne Parameter fragt das Skript nach der Rolle. Die Befehle in der Tabelle setzen voraus, dass du im Ordner der Skripte bist.
+
+## 1. Server
+
+Das Skript prüft bzw. installiert den OpenSSH-Client und bereitet die Dateien für den Dienstbenutzer vor. Standardpfade:
+
+| Datei | Windows | Linux |
+|---|---|---|
+| Privater Schlüssel | `C:/ProgramData/HWMonitor/nas` | `/var/lib/hwmonitor/nas` |
+| Hostschlüssel | `C:/ProgramData/HWMonitor/known_hosts` | `/var/lib/hwmonitor/known_hosts` |
+
+Ein vollständiges vorhandenes Paar `nas` und `nas.pub` bleibt erhalten. Bei fehlendem Paar wird ein Ed25519-Schlüssel ohne Passphrase erzeugt. Unvollständige Paare nicht überschreiben. Bestehende Dateien vorher sichern. Den Ordner nur für HW Monitor verwenden, da das Setup die Berechtigungen für das Dienstkonto setzt. Unter Windows bei mehreren Diensten das tatsächliche Konto explizit angeben, z. B. `-Dienstkonto LocalSystem` nur bei Betrieb als LocalSystem. Unter Linux etwa `sudo bash hwmonitor.sh Server symcon` für den Benutzer symcon.
+
+Die ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche Benutzerschlüssel. Sie darf auf mehrere Ziele übertragen werden. Die Datei **nas** selbst bleibt immer auf dem Server.
+
+## 2. Ziel
+
+Zuerst die feste IPv4-Adresse des **Symcon-Servers** und dann den öffentlichen Schlüssel aus Schritt 1 einfügen. Das Skript richtet OpenSSH, den automatischen Start des SSH-Dienstes und ein eigenes Konto `hwmonitor` ohne Administratorrechte ein. Der Schlüssel ist auf diese Quell-IP und den eingebetteten Messbefehl beschränkt. Er liefert CPU, RAM, Systemlaufwerk und Betriebszeit. Ein Shell-Test mit `hostname` liefert deshalb ebenfalls die Messdaten. Ein fremdes bestehendes Konto oder abweichende Schlüssel werden nicht überschrieben.
+
+- Windows mit Standardprofilen unter `C:\Users` und OpenSSH als optionaler Windows-Komponente. Das Konto erhält ein zufälliges Kennwort und Zugriff auf Leistungsdaten. Das Skript begrenzt eine neu eingerichtete SSH-Firewallregel auf die Server-IP. Vorhandene Regeln eigenständig prüfen.
+- Linux mit systemd und apt oder dnf. Bei anderen Distributionen OpenSSH zuvor installieren. Vorhandene Firewallregeln werden unter Linux nicht geändert. TCP 22 nur vom Symcon-Server zulassen. Keine Portweiterleitung aus dem Internet einrichten.
+- Das Setup verwendet Port 22. Individuelle Ports, andere Benutzernamen, vorhandene eigene SSH-Konten oder getrennte Schlüssel pro Rechner über die [manuelle Einrichtung](../README.md) konfigurieren. Bei Änderung der Server-IP oder des Messbefehls muss der hinterlegte Eintrag in authorized_keys geprüft und gegebenenfalls manuell angepasst werden.
+
+Die am Ende ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche **Hostschlüssel des Zielrechners**. Sie unterscheidet sich vom Schlüssel aus Schritt 1. Direkt vom jeweiligen Ziel über einen vertrauenswürdigen Weg übernehmen.
+
+## 3. Verbinden
+
+Auf dem Symcon-Server die IPv4-Adresse des **Zielrechners** und dessen öffentlichen Hostschlüssel aus Schritt 2 eingeben. Der Hostschlüssel wird in known_hosts hinterlegt. Abweichende vorhandene Einträge nicht ungeprüft ersetzen. Die SSH-Abfrage sollte vier Messwerte liefern. Unter Windows läuft dieser Test mit dem aufrufenden Administrator. Deshalb anschließend die Abfrage auch in Symcon unter dem Dienstkonto testen.
+
+## 4. Konfigurator und Kachel
+
+1. In Symcon den **HW Monitor Configurator** öffnen. Die Vorgaben passen zu den Skripten. Falls ein Pfad abweicht, oben anpassen.
+2. Je Ziel eine Zeile mit Name, derselben IPv4 wie in Schritt 3 und Windows oder Linux ergänzen. Das Feld für den abweichenden Schlüssel normalerweise leer lassen.
+3. **Übernehmen**. Unten die neuen Instanzen erstellen. Bei Bedarf **Symcon-Server** und **Alle Rechner** ebenfalls erstellen. Die Übersicht liest die zwischengespeicherten Messungen aller HW-Monitor-Instanzen, auch Libre.
+4. Änderungen der Vorgaben betreffen nur neue Instanzen. Bestehende Instanzen direkt bearbeiten. Entfernen einer Eingabezeile löscht keine Instanz. Ein Rechner mit Libre und SSH wird als zwei Quellen angezeigt.
+
+Die Skripte laufen einmalig. Der Symcon-Timer ruft den SSH-Client bei Bedarf auf. Es gibt keinen zusätzlichen Monitoring-Dienst. Bei einer Deinstallation den Schlüsselzugriff des dedizierten Kontos entfernen. Den SSH-Dienst nur abschalten, wenn keine anderen Benutzer ihn benötigen.

@@ -1,0 +1,14 @@
+{
+    "id": "{651957ED-31D3-40DC-9E1A-A486F33075DA}",
+    "name": "HW Monitor Configurator",
+    "type": 4,
+    "vendor": "",
+    "aliases": [
+        "HW Monitor Konfigurator"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "HWC",
+    "url": "https://github.com/mb-stern/HW-Monitor/tree/development"
+}

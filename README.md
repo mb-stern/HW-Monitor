@@ -2,7 +2,15 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
-## In Symcon starten
+## Empfohlener Einstieg mit Konfigurator
+
+[Installationsskripte mit Schritt-für-Schritt-Anleitung für Windows und Linux](setup/README.md)
+
+Nach dem Update auf **development** einmal die Instanz **HW Monitor Configurator** anlegen. Sie listet **alle bereits in dieser Bibliothek eingerichteten Libre-Hardware-Monitor-Instanzen** mit Adresse, Port und bisheriger Instanz-ID. Die Erkennung erfolgt beim Öffnen des Formulars. Die bestehenden Instanzen werden weder kopiert noch umkonfiguriert. Variablen und Archivzuordnungen bleiben erhalten. Keine Suche nach noch nicht eingerichteten Libre-Servern im Netzwerk.
+
+Für neue SSH-Rechner gemeinsame Pfade einmal oben setzen und je Ziel Name, Adresse und Betriebssystem eintragen. Bei Bedarf einen eigenen Schlüsselpfad pro Ziel verwenden. Nach Übernehmen unten die gewünschten Instanzen und **Alle Rechner** erstellen. Für die Übersicht selbst sind keine Pfade nötig. Bei bereits vorhandenen Instanzen wirken Änderungen an den Vorgaben nicht rückwirkend.
+
+## Manuelle Einrichtung in Symcon
 
 1. In der Modulverwaltung das Repository `https://github.com/mb-stern/HW-Monitor.git` mit Branch **development** einrichten. Bei vorhandener Bibliothek den Branch wechseln, keine zweite Kopie mit derselben ID installieren. Vor dem Test die Konfiguration sichern. Mindestversion IP-Symcon 8.1.
 2. Eine Instanz **HW Monitor** erstellen, nach dem Rechner benennen und **Dieser Symcon-Server** auswählen. Übernehmen und **Jetzt aktualisieren** drücken. Das Intervall ist in Sekunden angegeben (Standard 30, 0 für manuell).
