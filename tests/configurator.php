@@ -1,7 +1,9 @@
 <?php
 class IPSModuleStrict
 {
-    public function ReloadForm(): void {}
+    public int $reloads=0;
+    public function ApplyChanges(): void {}
+    public function ReloadForm(): void { $this->reloads++; }
     public int $InstanceID=12345;
     public array $buffers=[];
     public function SetBuffer($name,$value){$this->buffers[$name]=$value;}
@@ -16,10 +18,17 @@ class IPSModuleStrict
     public function ReadPropertyString($k){return $this->props[$k];}
 }
 require __DIR__.'/../HW Monitor Configurator/module.php';
-function IPS_GetInstanceListByModuleID($id){return [101,102,103];}
+function IPS_GetInstanceListByModuleID($id){return $GLOBALS['reloadTest'] ?? [101,102,103];}
 function IPS_GetName($id){return "Rechner $id";}
-function IPS_GetProperty($id,$key){
-    return ['DisplayName'=>$id===101?'Wohnzimmer':'','UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22][$key];
+function IPS_GetConfiguration($id){
+    if ($id===26524) {
+        if ($GLOBALS['starting']) {
+            trigger_error('InstanceInterface is not available',E_USER_WARNING);
+            return false;
+        }
+        return '{"Mode":"local","DisplayName":"Symcon-Server","UpdateInterval":30}';
+    }
+    return json_encode(['DisplayName'=>$id===101?'Wohnzimmer':'','UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22]);
 }
 function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>$id===101?'Keine Sensoren gewählt':'']); }
 function HW_LibreVersion($id){return '0.9.5 → Update 0.9.6';}
@@ -29,6 +38,24 @@ $m = new class extends HWMonitorConfigurator {
     protected function discoverOffers(): string { $this->calls++; return ''; }
 };
 $m->Create();
+$m->ApplyChanges();
+assert($m->reloads===0);
+$GLOBALS['reloadTest']=[26524];
+$GLOBALS['starting']=true;
+ob_start();
+$loading=formFor($m);
+$warnings=ob_get_clean();
+assert($warnings==='');
+$rows=$loading['actions'][0]['values'];
+assert(count($rows)===1 && $rows[0]['instanceID']===26524 && !isset($rows[0]['create']));
+assert($rows[0]['kind']!=='Libre' && $loading['actions'][1]['items'][0]['values']===[]);
+$GLOBALS['starting']=false;
+$rows=formFor($m)['actions'][0]['values'];
+assert(count($rows)===1 && $rows[0]['instanceID']===26524 && $rows[0]['kind']==='Lokal');
+$m->ApplyChanges();
+assert($m->reloads===1);
+unset($GLOBALS['reloadTest']);
+echo "Reload OK\n";
 $m->props['Neighbours']=true;
 $m->props['Fritz']=true;
 $m->props['InventoryVariable']=42;

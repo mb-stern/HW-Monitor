@@ -27,16 +27,16 @@ class HWMonitorConfigurator extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
-        $this->ReloadForm();
+        // On library reload the configurator may start before the monitored instances.
+        if ($this->GetBuffer('FormLoaded')==='1') { $this->ReloadForm(); }
     }
 
-    private function status(int $id): string
+    private function status(int $id,int $interval): string
     {
         try {
-            $snapshot = json_decode(HW_Snapshot($id),true);
+            $snapshot = json_decode((string)@HW_Snapshot($id),true);
             $stamp = (int)($snapshot['at'] ?? 0);
             if (!$stamp) { return 'Noch keine Abfrage'; }
-            $interval = (int)IPS_GetProperty($id,'UpdateInterval');
             $error = $snapshot['error'] ?? '';
             if (in_array($error,['Keine Sensoren gewählt','Sensoren auswählen'],true)) { return 'Sensoren auswählen'; }
             if ($error!=='') { return $error; }
@@ -69,56 +69,72 @@ class HWMonitorConfigurator extends IPSModuleStrict
 
     public function GetConfigurationForm(): string
     {
+        $this->SetBuffer('FormLoaded','1');
+        $incomplete = false;
         $computers = [];
         $overview = [];
         $local = false;
         $existing = [];
         $ignored = preg_split('/[,;\s]+/',strtolower($this->ReadPropertyString('Ignore')),-1,PREG_SPLIT_NO_EMPTY);
         $port = $this->ReadPropertyInteger('DefaultPort');
-        $row = static function(string $name,array $cfg,int $id,string $status): array {
+        $row = static function(string $name,array $cfg,int $id,string $status,string $custom=""): array {
             $address = $cfg['IPAddress'] ?? '';
             if ($address !== '') { $address .= ':'.($cfg['Port'] ?? $cfg['SSHPort']); }
             $version='';
             if ($id && $cfg['Mode']==='libre' && function_exists('HW_LibreVersion')) {
-                try { $version=HW_LibreVersion($id); } catch (Throwable $e) { $version='Unbekannt'; }
+                try { $version=@HW_LibreVersion($id) ?: 'Unbekannt'; } catch (Throwable $e) { $version='Unbekannt'; }
             }
-            $custom=$id ? trim((string)IPS_GetProperty($id,'DisplayName')) : '';
             return ['display'=>$custom!=='' ? $custom : $name,'version'=>$version,'name'=>$name, 'kind'=>self::LABELS[$cfg['Mode']], 'address'=>$address ?: '—',
                 'pairToken'=>'','pendingIP'=>'','state'=>$status,'instanceID'=>$id,'create'=>[
                     'moduleID'=>self::MODULE,'name'=>$name,'configuration'=>$cfg,'noDiscovery'=>true
                 ]];
         };
         foreach (IPS_GetInstanceListByModuleID(self::MODULE) as $id) {
-            $mode = IPS_GetProperty($id,'Mode') ?: 'libre';
-            if (!isset(self::LABELS[$mode])) { continue; }
+            // Read a consistent configuration once. During a reload the kernel can warn
+            // and return false instead of throwing. Never infer Libre from that result.
+            $name=@IPS_GetName($id) ?: '#'.$id;
+            try {
+                $config=json_decode((string)@IPS_GetConfiguration($id),true);
+            } catch (Throwable $e) {
+                $config=null;
+            }
+            $mode=$config['Mode'] ?? null;
+            if (!is_string($mode) || !isset(self::LABELS[$mode])) {
+                $incomplete=true;
+                $computers[]=['name'=>$name,'display'=>$name,'kind'=>'—','address'=>'—','version'=>'',
+                    'pairToken'=>'','pendingIP'=>'','state'=>'Bitte aktualisieren','instanceID'=>$id];
+                continue;
+            }
+            $custom=trim((string)($config['DisplayName'] ?? ''));
             $cfg = ['Mode'=>$mode];
             if ($mode==='overview') {
-                $overview[] = $row(IPS_GetName($id),$cfg,$id,'Eingerichtet');
+                $overview[] = $row($name,$cfg,$id,'Eingerichtet',$custom);
                 continue;
             }
             if ($mode==='local') {
                 $local = true;
             } else {
-                $host = strtolower(trim(IPS_GetProperty($id,'IPAddress')));
+                $address = (string)($config['IPAddress'] ?? '');
+                $host = strtolower(trim($address));
                 $field = $mode==='libre' ? 'Port' : 'SSHPort';
-                $cfg += ['IPAddress'=>IPS_GetProperty($id,'IPAddress'),$field=>IPS_GetProperty($id,$field)];
+                $cfg += ['IPAddress'=>$address,$field=>(int)($config[$field] ?? ($mode==='libre'?8085:22))];
                 if ($mode!=='libre') { $existing[$host.':'.$cfg[$field]]=true; }
-                $mac = strtolower((string)IPS_GetProperty($id,'DeviceMAC'));
+                $mac = strtolower((string)($config['DeviceMAC'] ?? ''));
                 if (in_array($host,$ignored,true) || ($mac!=='' && in_array($mac,$ignored,true))) { continue; }
             }
-            $computers[] = $row(IPS_GetName($id),$cfg,$id,$this->status($id));
+            $computers[] = $row($name,$cfg,$id,$this->status($id,(int)($config['UpdateInterval'] ?? 0)),$custom);
         }
-        if (!$local) {
+        if (!$local && !$incomplete) {
             array_unshift($computers,$row('Symcon-Server',['Mode'=>'local'],0,'Lokal verfügbar'));
         }
-        if (!$overview) {
+        if (!$overview && !$incomplete) {
             $overview[] = $row('Alle Rechner',['Mode'=>'overview'],0,'Erstellen');
         }
-        $setup=$this->setupStatus();
+        $setup=$incomplete ? [['type'=>'Label','caption'=>'Rechnerinstanz noch nicht verfügbar. Bitte nach dem Laden aktualisieren.']] : $this->setupStatus();
         $pairActions=[];
-        $pending=json_decode($this->GetBuffer('Pending'),true) ?: [];
+        $pending=$incomplete ? [] : (json_decode($this->GetBuffer('Pending'),true) ?: []);
         $canPair=$canDiscard=false;
-        if ($this->publicKey()!=='') {
+        if (!$incomplete && $this->publicKey()!=='') {
             foreach (json_decode($this->GetBuffer('Offers'),true) ?: [] as $nonce=>$pc) {
                 $ip=$pc['ip'];
                 if (isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
@@ -146,7 +162,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
         foreach (json_decode($this->ReadPropertyString('Hosts'),true) ?: [] as $entry) {
             if (!empty($entry['host'])) { $saved[trim($entry['host'])]=$entry; }
         }
-        foreach ($this->preparedHosts() as $ip=>$mode) {
+        foreach (($incomplete ? [] : $this->preparedHosts()) as $ip=>$mode) {
             if (isset($existing[$ip.':'.$port]) || in_array($ip,$ignored,true)) { continue; }
             $entry = $saved[$ip] ?? [];
             $cfg = ['Mode'=>$mode,'IPAddress'=>$ip,'SSHPort'=>$port,
