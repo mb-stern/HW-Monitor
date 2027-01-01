@@ -14,7 +14,6 @@ class HWMonitorConfigurator extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
-        $this->SetBuffer('HookReady',(string)$this->RegisterHook('hwmonitor-'.$this->InstanceID));
         $this->registerInventory();
         $dir = PHP_OS_FAMILY === 'Windows' ? 'C:/ProgramData/HWMonitor/' : '/var/lib/hwmonitor/';
         $this->RegisterPropertyString('KeyPath', $dir.'nas');
@@ -49,8 +48,8 @@ class HWMonitorConfigurator extends IPSModuleStrict
     }
 
     private const SETUP_HASHES = [
-        'HWMonitor.ps1'=>'00dce33f8935d8e7599b8461dcb11576e215b3c54b01b31fefb58eb6a02692d4',
-        'hwmonitor.sh'=>'16578b4143287bf04fee881c05d09f65185aa4ea2c37675c26e7d1b8ce317207'
+        'HWMonitor.ps1'=>'cacccb07dbd49f39bc0bcb33d50c91d10e30f0bfd5e6c3c2a19848a62db8a4fa',
+        'hwmonitor.sh'=>'1394ad08e74d69b16a8745a4b21be1c809569a99cc81db903113b29321534a3c'
     ];
 
     public function SetupDownload(string $filename): string
@@ -114,11 +113,12 @@ class HWMonitorConfigurator extends IPSModuleStrict
         if (!$overview) {
             $overview[] = $row('Alle Rechner',['Mode'=>'overview'],0,'Erstellen');
         }
+        $setup = $this->setupButtons($ignored,$existing);
         foreach (json_decode($this->GetBuffer('Pending'),true) ?: [] as $ip=>$pc) {
-            if ($pc['expires']<=time() || isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
-            $cfg = ['Mode'=>'windows','IPAddress'=>$ip,'SSHPort'=>22,'SSHUser'=>'hwmonitor',
+            if (($pc['pub'] ?? null)!==$this->publicKey() || isset($existing[$ip.':22']) || in_array($ip,$ignored,true)) { continue; }
+            $cfg = ['Mode'=>$pc['mode'],'IPAddress'=>$ip,'SSHPort'=>22,'SSHUser'=>'hwmonitor',
                 'SSHKey'=>$this->ReadPropertyString('KeyPath'),'SSHHostKey'=>$pc['key']];
-            $computers[] = $row($pc['name'],$cfg,0,'Angemeldet · Erstellen');
+            $computers[] = $row($pc['name'],$cfg,0,'Nach Bestätigung erstellen');
             $existing[$ip.':22'] = true;
         }
         $saved = [];
@@ -145,18 +145,13 @@ class HWMonitorConfigurator extends IPSModuleStrict
         }
         return json_encode(['elements'=>[
             ['type'=>'Label','caption'=>'Dieser Server und bestehende Instanzen sind bereits in der Liste. Für weitere Rechner einmalig SSH einrichten.'],
-            ...$this->windowsButtons(),
+            ...$setup,
             ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung (manuell)','expanded'=>false,'items'=>[
-                ['type'=>'Label','caption'=>'Passendes Skript von GitHub herunterladen, prüfen und auf dem jeweiligen Rechner ausführen.'],
-                ['type'=>'Button','caption'=>'Windows herunterladen (.ps1)','download'=>'HWMonitor.ps1',
-                 'onClick'=>'echo HWC_SetupDownload($id, "HWMonitor.ps1");'],
-                ['type'=>'Button','caption'=>'Linux herunterladen (.sh)','download'=>'hwmonitor.sh',
-                 'onClick'=>'echo HWC_SetupDownload($id, "hwmonitor.sh");'],
                 ['type'=>'Button','caption'=>'Anleitung und Quellcode auf GitHub','link'=>true,
                  'onClick'=>'echo "https://github.com/mb-stern/HW-Monitor/tree/development/docs/setup";'],
-                ['type'=>'Label','caption'=>'Windows: HWMonitor.ps1 in der PowerShell ISE als Administrator öffnen und F5 drücken.'],
-                ['type'=>'Label','caption'=>'Linux: im Skriptordner sudo bash hwmonitor.sh ausführen.'],
-                ['type'=>'Label','caption'=>'1. Auf dem Symcon-Server „Server“ wählen. Die öffentliche Schlüsselzeile kopieren.'],
+                ['type'=>'Label','caption'=>'Manuell unter Windows als Administrator: .\\HWMonitor.ps1 -Rolle Server (bzw. Ziel oder Verbinden).'],
+                ['type'=>'Label','caption'=>'Manuell unter Linux: sudo bash hwmonitor.sh Server (bzw. Ziel oder Verbinden).'],
+                ['type'=>'Label','caption'=>'1. Auf dem Symcon-Server „Server“ wählen. Für mDNS ist der Server damit bereit. Nur bei manueller Kopplung den öffentlichen Schlüssel kopieren.'],
                 ['type'=>'Label','caption'=>'2. Auf dem Ziel „Ziel“ wählen. Server-IP und öffentliche Zeile einfügen. Den ausgegebenen Hostschlüssel kopieren.'],
                 ['type'=>'Label','caption'=>'3. Auf dem Server „Verbinden“ wählen. Ziel-IP und Hostschlüssel eingeben. Nach erfolgreicher Messung hier aktualisieren.'],
                 ['type'=>'Label','caption'=>'4. Rechner auswählen und erstellen. Symcon fragt ihn automatisch alle 30 Sekunden ab. Das Intervall ist in der Instanz einstellbar.'],

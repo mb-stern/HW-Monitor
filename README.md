@@ -2,15 +2,22 @@
 
 Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann unter Windows oder Linux laufen. Lokal sind keine SSH-Zugangsdaten nötig. Für entfernte Rechner verwendet das Modul den OpenSSH-Client des Symcon-Servers und den SSH-Dienst des Zielrechners. Es wird kein Monitoring-Agent installiert.
 
-## Windows-PC direkt bei Symcon anmelden · Build 10
+## Windows und Linux koppeln · Build 11
 
-1. Im **HW Monitor Configurator** auf **Windows-PC hinzufügen** mit der LAN-Adresse des Symcon-Servers klicken. Bei mehreren Adressen die vom PC erreichbare auswählen. Fehlt der Knopf, das SSH-Schlüsselpaar einmalig auf dem Server mit der Rolle **Server** vorbereiten. Ein vorhandenes Paar aus `nas` und `nas.pub` kann weiterverwendet werden. Der Symcon-Dienst braucht Zugriff darauf und einen OpenSSH-Client.
-2. Die persönliche Datei **HWMonitor-PC.ps1** auf dem neuen Windows-PC in der 64-Bit Windows PowerShell ISE als Administrator öffnen, prüfen und **F5** drücken. Sie richtet OpenSSH mit automatischem Start sowie das Konto `hwmonitor` für die Messung ein. Die Serveradresse und der öffentliche Schlüssel sind bereits eingetragen.
-3. Nach der Bestätigung im Konfigurator **Aktualisieren**, PC-Namen und IP prüfen und **Erstellen** wählen. Die Anmeldung bleibt bis zu einer Stunde oder bis zum Neustart sichtbar. Erst nach dem Erstellen fragt Symcon die Messwerte per SSH ab. Bestehende Instanzen werden nicht überschrieben.
+Der **HW Monitor Configurator** sucht gezielt nach offenen Einrichtungsskripten im lokalen Netz. Beide Downloads sind allgemein verwendbar und laufen nicht ab. Der lokale Symcon-Server und Libre-Instanzen brauchen keine SSH-Einrichtung.
 
-Die Datei ist persönlich. Nur der neueste Download pro Konfigurator ist einmalig 15 Minuten gültig. Anschließend löschen. Bei Ablauf neu herunterladen. Die normale GitHub-Datei ist für die manuelle Einrichtung.
+1. **Einmalig am Symcon-Server** benötigt der Symcon-Dienst einen OpenSSH-Client und Zugriff auf `nas` und `nas.pub`. Wenn **Rechner suchen (mDNS)** sichtbar ist, wurde das Schlüsselpaar gefunden. Sonst im Skriptordner als Administrator `.\HWMonitor.ps1 -Rolle Server` oder unter Linux `sudo bash hwmonitor.sh Server` ausführen. Ein vollständiges vorhandenes Schlüsselpaar bleibt erhalten.
+2. **Am Zielrechner** das passende Skript aus dem Konfigurator herunterladen und prüfen. Unter Windows in der 64-Bit Windows PowerShell ISE als Administrator öffnen und **F5** drücken. Unter Linux mit systemd und Python ab 3.7 im Downloadordner `sudo bash hwmonitor.sh` ausführen. Das Skript kann OpenSSH installieren und Hostschlüssel erzeugen. Das Fenster offen lassen.
+3. **In Symcon** auf **Rechner suchen (mDNS)** und beim passenden Namen und der richtigen IP auf **Verbinden** klicken. Die Suchergebnisse werden bei jeder Suche ersetzt. Ausgeblendete IPs und bestehende SSH-Ziele auf Port 22 werden übersprungen.
+4. **Am Zielrechner** Server-IP und alle zwölf Zeichen des Prüfcodes mit Symcon vergleichen. Nur bei Übereinstimmung mit **J** bestätigen. Andernfalls abbrechen. Das Skript richtet das eingeschränkte Konto `hwmonitor` und den automatischen SSH-Start ein.
+5. **Nach der Erfolgsmeldung am Ziel** in Symcon **Aktualisieren**, Rechner auswählen und **Erstellen**. Die Zeile „Nach Bestätigung erstellen“ zeigt einen Verbindungsversuch. Erst die erste SSH-Abfrage prüft die Verbindung. Bei Abbruch **Kopplungsversuch verwerfen** wählen und bei Bedarf neu suchen. Verwerfen entfernt nur den Vorschlag in Symcon. Es entzieht keinen bereits erteilten SSH-Zugriff.
 
-Nur im vertrauenswürdigen LAN verwenden. Der PC sendet einmalig Name, IPv4-Adresse und öffentlichen SSH-Hostschlüssel per HTTP an Symcon (TCP 3777). Anfrage und Bestätigung sind mit HMAC-SHA256 authentifiziert, die Angaben sind im LAN lesbar. Der private Schlüssel bleibt auf dem Server. Keine Portweiterleitung ins Internet einrichten. Für Messungen muss Symcon den PC über TCP 22 erreichen. Möglichst feste Adressen verwenden. Die Instanz prüft den gespeicherten Hostschlüssel bei jeder Abfrage. Bei abweichenden Ports, Benutzern oder Linux-Zielen die manuelle Anleitung verwenden.
+### Netzwerk und Sicherheit
+
+- Beide Rechner brauchen ein gemeinsames vertrauenswürdiges LAN mit privater IPv4-Adresse. Die Suche verwendet die Standardschnittstelle für mDNS (UDP 5353, `224.0.0.251`, `_hwmonitor._udp.local`). Das laufende Skript antwortet mit Name, Betriebssystem, zufälliger Sitzungskennung und öffentlichem Hostschlüssel. Die Kopplungsanfrage geht per UDP 49737 ans Ziel. Diese Angaben sind im LAN lesbar. Der Vergleich bindet beide öffentlichen Schlüssel, Serveradresse und Sitzung an den Prüfcode. Private Schlüssel bleiben auf ihren Rechnern.
+- Das Windows-Skript legt während der Kopplung eine temporäre Firewallregel für das lokale Subnetz in privaten Netzwerken und Domänen an. Unter Linux müssen die beiden UDP-Ports während der Einrichtung erreichbar sein. Bei blockiertem Multicast, mehreren Netzwerkkarten, belegten Ports oder getrennten VLANs die manuelle Einrichtung verwenden. Keine Portweiterleitung ins Internet einrichten.
+- Nach Ende des Skripts braucht HW Monitor nur SSH vom Symcon-Server zum Ziel (TCP 22). Vorhandene Firewallregeln prüfen und Zugriff auf den Server als Quelle begrenzen. Möglichst feste IP-Adressen verwenden. Das Modul prüft den gespeicherten SSH-Hostschlüssel. Der eingerichtete Benutzerschlüssel darf nur von der bestätigten Server-IP den festen Messbefehl ausführen. Kein zusätzlicher Monitoring-Dienst und kein Rückruf an Symcon.
+- Die Vorschläge sind bis zum Neustart flüchtig. Nach einem Neustart vor dem Erstellen das Skript erneut ausführen. Bereits erstellte Instanzen bleiben erhalten. Für abweichende Ports oder Benutzer die manuelle Einrichtung verwenden.
 
 ## Dieser Symcon-Server · Windows und Linux
 
@@ -74,15 +81,15 @@ Der Verlauf entsteht ab Auswahl aus echten Messungen. Beim ersten Laden einer Ku
 
 [Windows – HWMonitor.ps1](docs/setup/HWMonitor.ps1) · [Linux – hwmonitor.sh](docs/setup/hwmonitor.sh) · [Anleitung](docs/setup/README.md)
 
-Im Konfigurator unter **Rechner vorbereiten – Anleitung** das passende Skript herunterladen. Auf GitHub alternativ die jeweilige Datei öffnen und **Download raw file** wählen.
+Im Konfigurator direkt oben das passende Skript herunterladen. Auf GitHub alternativ die jeweilige Datei öffnen und **Download raw file** wählen.
 
 ## In drei Schritten zum ersten Rechner
 
 1. Den **HW Monitor Configurator** öffnen. Den Symcon-Server kannst du direkt auswählen und erstellen. Bestehende Libre- und SSH-Instanzen werden mit ihrer bisherigen ID angezeigt.
-2. Für Windows den Schnellstart oben verwenden. Für die manuelle Einrichtung **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](docs/setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
+2. Für Windows und Linux die Kopplung oben verwenden. Für die manuelle Einrichtung **Rechner vorbereiten – Anleitung** aufklappen. Die [Installationsskripte](docs/setup/README.md) einmalig ausführen. Auf dem Symcon-Server **Server**, auf dem Ziel **Ziel**, danach zurück auf dem Server **Verbinden**. Zwischen den Rechnern werden nur öffentliche Schlüssel ausgetauscht. Ein bereits eingerichteter Server braucht den ersten Schritt nur einmal.
 3. Im Konfigurator **Aktualisieren**, den vorbereiteten Rechner auswählen und erstellen. Für die gemeinsame Übersicht **Gemeinsame HTML-Kachel** aufklappen und **Alle Rechner** erstellen.
 
-Symcon startet die Abfragen selbst, standardmäßig alle 30 Sekunden. Für eine sofortige Messung in der Rechnerinstanz **Jetzt aktualisieren** drücken. Die Schaltfläche **Aktualisieren** im Konfigurator liest die Liste und die letzten Messergebnisse neu ein. Die Zielrechner antworten auf Anfragen. Nur der Windows-Schnellstart sendet eine einmalige Anmeldung.
+Symcon startet die Abfragen selbst, standardmäßig alle 30 Sekunden. Für eine sofortige Messung in der Rechnerinstanz **Jetzt aktualisieren** drücken. Die Schaltfläche **Aktualisieren** im Konfigurator liest die Liste und die letzten Messergebnisse neu ein. Die Zielrechner antworten auf Anfragen.
 
 ### Welche Geräte erscheinen?
 

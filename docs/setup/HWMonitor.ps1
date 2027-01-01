@@ -1,7 +1,7 @@
 #requires -Version 5.1
 # HW Monitor: als Administrator lokal ausfuehren. Keine privaten Schluessel kopieren!
 # Server erstellt/verwendet nas. Ziel akzeptiert nur die Messung. Verbinden pinnt den Hostkey.
-param([ValidateSet('Server','Ziel','Verbinden','Pruefen')][string]$Rolle,
+param([ValidateSet('Server','Ziel','Verbinden','Pruefen','Koppeln')][string]$Rolle,
       [string]$Adresse, [string]$PublicKey, [string]$Dienstkonto)
 $ErrorActionPreference = 'Stop'
 $dir = 'C:\ProgramData\HWMonitor'
@@ -56,9 +56,65 @@ if ($null -eq $c.PercentProcessorTime -or !$d.Size -or $null -eq $d.FreeSpace -o
 '@
     return 'powershell.exe -NoProfile -NonInteractive -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
 }
-$pairSecret = ''
-# HW_PAIR
-if (!$Rolle) { $Rolle = Read-Host 'Server, Ziel, Verbinden oder Pruefen' }
+function New-HWAnswer([byte[]]$Query,[string]$Nonce,[string]$Text) {
+    $ascii = [Text.Encoding]::ASCII
+    [byte[]]$prefix = $Query[0,1] + @(132,0,0,1,0,1,0,0,0,2) + $Query[12..($Query.Length-1)]
+    [byte[]]$owner = 192,($prefix.Length+12)
+    [byte[]]$inst = @(32) + $ascii.GetBytes($Nonce)
+    [byte[]]$ptr = @(192,12,0,12,0,1,0,0,0,5,0,35) + $inst + @(192,12)
+    [byte[]]$srv = $owner + @(0,33,0,1,0,0,0,5,0,46,0,0,0,0,194,73) + $inst + @(5) + $ascii.GetBytes('local') + @(0)
+    [byte[]]$txt = $owner + @(0,16,0,1,0,0,0,5,0,($Text.Length+1),$Text.Length) + $ascii.GetBytes($Text)
+    return ,([byte[]]($prefix + $ptr + $srv + $txt))
+}
+function Wait-HWPair([string]$HostKey) {
+    $nonce = [Guid]::NewGuid().ToString('N')
+    $ascii = [Text.Encoding]::ASCII
+    $txt = "HWM1|windows|$env:COMPUTERNAME|$nonce|" + $HostKey.Split(' ')[1]
+    [byte[]]$question = @(0,0,0,1,0,0,0,0,0,0,10) + $ascii.GetBytes('_hwmonitor') + @(4) + $ascii.GetBytes('_udp') + @(5) + $ascii.GetBytes('local') + @(0,0,12,0,1)
+    $suffix = [Convert]::ToBase64String($question)
+    $dns = [Net.Sockets.UdpClient]::new()
+    $pair = [Net.Sockets.UdpClient]::new()
+    $rule = "HWMonitor-Setup-$nonce"
+    try {
+        $dns.ExclusiveAddressUse = $false
+        $dns.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket,[Net.Sockets.SocketOptionName]::ReuseAddress,$true)
+        $dns.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Any,5353))
+        $dns.JoinMulticastGroup([ipaddress]'224.0.0.251')
+        $pair.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Any,49737))
+        New-NetFirewallRule -Name $rule -DisplayName 'HW Monitor Setup' -Direction Inbound -Protocol UDP -LocalPort 5353,49737 -RemoteAddress LocalSubnet -Profile Private,Domain -Program (Get-Process -Id $PID).Path -Action Allow | Out-Null
+        Write-Host 'Im HW Monitor Konfigurator Rechner suchen und Verbinden waehlen. Abbruch mit Strg+C.'
+        $peer = [Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
+        while ($true) {
+            foreach ($socket in @($pair,$dns)) {
+                if (!$socket.Client.Poll(30000,[Net.Sockets.SelectMode]::SelectRead)) { continue }
+                $data = $socket.Receive([ref]$peer)
+                $ip = $peer.Address.ToString()
+                if ($ip -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { continue }
+                if ($socket -eq $dns) {
+                    if ($data.Length -eq ($question.Length+2) -and [Convert]::ToBase64String($data,2,$question.Length) -ceq $suffix) {
+                        $answer = New-HWAnswer $data $nonce $txt
+                        [void]$dns.Send($answer,$answer.Length,$peer)
+                    }
+                    continue
+                }
+                $msg = $ascii.GetString($data)
+                if ($msg -cnotmatch '^HWM1\|([a-f0-9]{32})\|([0-9.]+)\|(ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-P][a-zA-Z0-9+/]{42})\z') { continue }
+                if ($Matches[1] -cne $nonce -or $Matches[2] -ne $ip) { continue }
+                $public = $Matches[3]
+                $sha = [Security.Cryptography.SHA256]::Create()
+                try { $code = ([BitConverter]::ToString($sha.ComputeHash($ascii.GetBytes("$msg|$HostKey")))).Replace('-','').Substring(0,12) }
+                finally { $sha.Dispose() }
+                if ((Read-Host "Symcon $ip | Pruefcode $code | Nur bei gleichem Code im Konfigurator mit J bestaetigen") -ne 'J') { throw 'Abgebrochen' }
+                return @{Address=$ip;Public=$public}
+            }
+        }
+    } finally {
+        $pair.Dispose()
+        $dns.Dispose()
+        Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
+    }
+}
+if (!$Rolle) { $Rolle = 'Koppeln' }
 if ($Rolle -eq 'Pruefen') {
     if ($PublicKey) { Read-HWKey $PublicKey }
     Write-Host 'Messbefehl geprueft, Zeichen:' (Get-HWMeasurement).Length
@@ -93,6 +149,17 @@ if ($Rolle -eq 'Server') {
     Read-HWKey (Get-Content "$key.pub" -Raw)
     return
 }
+$autoPair = $Rolle -eq 'Koppeln'
+if ($autoPair) {
+    $previous = Get-NetFirewallRule -Name OpenSSH-Server-In-TCP -ErrorAction SilentlyContinue
+    Enable-HWSSH Server
+    $hostFile = "$env:ProgramData\ssh\ssh_host_ed25519_key.pub"
+    if (!(Test-Path $hostFile)) { & "$bin\ssh-keygen.exe" -A }
+    $session = Wait-HWPair (Read-HWKey (Get-Content $hostFile -Raw))
+    $Adresse = $session.Address
+    $PublicKey = $session.Public
+    $Rolle = 'Ziel'
+}
 if ($Rolle -notin @('Ziel','Verbinden')) { throw 'Unbekannte Rolle' }
 if (!$Adresse) { $Adresse = Read-Host 'Ziel-Modus: IPv4 des Symcon-Servers | Verbinden: IPv4 des Zielrechners' }
 if ($Adresse -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or ([ipaddress]$Adresse).ToString() -ne $Adresse) { throw 'IPv4 pruefen' }
@@ -117,8 +184,10 @@ if ($Rolle -eq 'Verbinden') {
 $account = Get-LocalUser -Name hwmonitor -ErrorAction SilentlyContinue
 $tag = 'HW Monitor SSH 3.0'
 if ($account -and $account.Description -ne $tag) { throw 'Vorhandener Benutzer hwmonitor bleibt unveraendert. Manuelle Anleitung verwenden.' }
+if (!$autoPair) {
 $previous = Get-NetFirewallRule -Name OpenSSH-Server-In-TCP -ErrorAction SilentlyContinue
 Enable-HWSSH Server
+}
 if (!$previous) {
     $rule = Get-NetFirewallRule -Name OpenSSH-Server-In-TCP -ErrorAction SilentlyContinue
     if ($rule) { Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress $Adresse }
@@ -150,29 +219,9 @@ Set-HWAccess $auth $sid $false
 Set-Service sshd -StartupType Automatic
 Start-Service sshd
 $hostLine = Read-HWKey (Get-Content "$env:ProgramData\ssh\ssh_host_ed25519_key.pub" -Raw)
-if (!$pairSecret) {
+if ($autoPair) {
+    Write-Host 'Fertig. Im Konfigurator aktualisieren und Rechner erstellen.'
+} else {
     Write-Host 'Hostkey fuer Verbinden auf dem Symcon-Server:'
     $hostLine
-    return
 }
-# Select the local address used to reach Symcon. No UDP data is sent.
-$route = [Net.Sockets.UdpClient]::new()
-try {
-    $route.Connect($Adresse,3777)
-    $ip = $route.Client.LocalEndPoint.Address.ToString()
-} finally { $route.Dispose() }
-$name = $env:COMPUTERNAME
-$hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::ASCII.GetBytes($pairSecret))
-try {
-    $message = "$ip|$name|$hostLine"
-    $signature = [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes($message)))
-    $expected = [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes("ok|$message")))
-} finally { $hmac.Dispose() }
-$body = @{ip=$ip; name=$name; hostkey=$hostLine; mac=$signature} | ConvertTo-Json -Compress
-try {
-    $reply = Invoke-RestMethod -Method Post -Uri $callback -Body $body -ContentType 'application/json' -TimeoutSec 10 -MaximumRedirection 0
-    if ($reply.proof -cne $expected) { throw 'Keine Bestaetigung' }
-} catch {
-    throw "SSH eingerichtet, Anmeldung nicht bestaetigt. In Symcon aktualisieren. Falls der PC fehlt: TCP 3777 zu $Adresse pruefen und ein neues Skript herunterladen."
-}
-Write-Host "Anmeldung von $name ($ip) bestaetigt. Im HW Monitor Konfigurator aktualisieren, PC auswaehlen und erstellen. Diese Datei loeschen."

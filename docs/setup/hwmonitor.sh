@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 die() { echo "$*" >&2; exit 1; }
 role=${1:-}
-if [[ -z $role ]]; then read -rp 'Server, Ziel, Verbinden oder Pruefen: ' role; fi
+[[ -n $role ]] || role=Koppeln
 dir=/var/lib/hwmonitor
 key=$dir/nas
 known=$dir/known_hosts
@@ -48,6 +48,63 @@ if [[ $role == Server ]]; then
     public_key "$(cat "$key.pub")"
     exit
 fi
+if [[ $role == Koppeln ]]; then
+    command -v python3 >/dev/null || die 'Bitte Python 3.7 oder neuer installieren und erneut starten.'
+    [[ -x /usr/sbin/sshd ]] || install_ssh server
+    [[ -f /etc/ssh/ssh_host_ed25519_key.pub ]] || ssh-keygen -A
+    hostkey=$(public_key "$(cat /etc/ssh/ssh_host_ed25519_key.pub)")
+    result=$(python3 -I - "$hostkey" <<'PYTHON'
+import hashlib, ipaddress, os, re, secrets, select, socket, struct, sys
+
+def lan(ip):
+    return any(ipaddress.ip_address(ip) in ipaddress.ip_network(net)
+               for net in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
+
+def answer(query, nonce, txt):
+    prefix = query[:2] + struct.pack('!5H',0x8400,1,1,0,2) + query[12:]
+    owner = struct.pack('!H',0xc000+len(prefix)+12)
+    def rr(label, kind, data):
+        return label + struct.pack('!HHIH',kind,1,5,len(data)) + data
+    inst = b'\x20'+nonce
+    return (prefix + rr(b'\xc0\x0c',12,inst+b'\xc0\x0c')
+            + rr(owner,33,struct.pack('!3H',0,0,49737)+inst+b'\x05local\0')
+            + rr(owner,16,bytes([len(txt)])+txt))
+
+def wait(hostkey):
+    nonce = secrets.token_hex(16)
+    name = re.sub('[^a-zA-Z0-9_.-]','_',socket.gethostname())[:63].lstrip('.-') or 'Linux'
+    txt = f'HWM1|linux|{name}|{nonce}|{hostkey.split()[1]}'.encode()
+    question = struct.pack('!5H',0,1,0,0,0)+b'\x0a_hwmonitor\x04_udp\x05local\0\0\x0c\0\x01'
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as mdns, socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as pair:
+        mdns.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        mdns.bind(('',5353))
+        mdns.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,socket.inet_aton('224.0.0.251')+bytes(4))
+        pair.bind(('',49737))
+        print('Im HW Monitor Konfigurator Rechner suchen und Verbinden wählen. Abbruch mit Strg+C.',file=sys.stderr)
+        while True:
+            for sock in select.select([pair,mdns],[],[])[0]:
+                data,peer = sock.recvfrom(1024)
+                if not lan(peer[0]): continue
+                if sock is mdns:
+                    if data[2:]==question:
+                        mdns.sendto(answer(data,nonce.encode(),txt),peer)
+                    continue
+                match = re.fullmatch(rb'HWM1\|([a-f0-9]{32})\|([0-9.]+)\|(ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-P][a-zA-Z0-9+/]{42})',data)
+                if not match or match[1].decode()!=nonce or match[2].decode()!=peer[0]: continue
+                code = hashlib.sha256(data+b'|'+hostkey.encode()).hexdigest()[:12].upper()
+                with open('/dev/tty') as tty:
+                    print(f'Symcon {peer[0]} · Prüfcode {code} · Nur wenn der Code im Konfigurator übereinstimmt, mit J bestätigen: ',end='',file=sys.stderr,flush=True)
+                    if tty.readline().strip().lower()!='j': sys.exit('Abgebrochen')
+                print(peer[0],match[3].decode())
+                return
+
+if __name__ == '__main__':
+    wait(sys.argv[1])
+PYTHON
+    )
+    read -r ip pub <<< "$result"
+    pub=$(public_key "$pub")
+else
 [[ $role == Ziel || $role == Verbinden ]] || die 'Unbekannte Rolle'
 ip=${2:-}
 [[ -n $ip ]] || read -rp 'Ziel: IPv4 des Symcon-Servers | Verbinden: IPv4 des Zielrechners: ' ip
@@ -55,6 +112,7 @@ ip=${2:-}
 for octet in ${ip//./ }; do (( 10#$octet <= 255 )) || die 'IPv4 prüfen'; done
 read -rp 'Öffentliche Zeile ssh-ed25519 ... einfügen: ' input
 pub=$(public_key "$input")
+fi
 if [[ $role == Verbinden ]]; then
     [[ -f $key && -f $known && ! -L $known && ! -L $key && ! -L $dir ]] || die 'Zuerst Server ausführen'
     service=$(stat -c %U "$key")
@@ -111,6 +169,10 @@ if systemctl list-unit-files ssh.service --no-legend | grep -q '^ssh.service'; t
     systemctl enable --now ssh.service
 else
     systemctl enable --now sshd.service
+fi
+if [[ $role == Koppeln ]]; then
+    echo 'Fertig. Im Konfigurator aktualisieren und Rechner erstellen. TCP 22 nur vom Symcon-Server erlauben.'
+    exit
 fi
 echo 'Firewall prüfen: TCP 22 nur für den Symcon-Server. Hostkey für Verbinden:'
 public_key "$(cat /etc/ssh/ssh_host_ed25519_key.pub)"
