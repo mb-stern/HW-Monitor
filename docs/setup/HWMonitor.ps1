@@ -1,7 +1,7 @@
 #requires -Version 5.1
 # HW Monitor: als Administrator lokal ausfuehren. Keine privaten Schluessel kopieren!
 # Server erstellt/verwendet nas. Ziel akzeptiert nur die Messung. Verbinden pinnt den Hostkey.
-param([ValidateSet('Server','Ziel','Verbinden','Pruefen','Koppeln')][string]$Rolle,
+param([ValidateSet('Server','Ziel','Verbinden','Pruefen','Koppeln','Aktualisieren')][string]$Rolle,
       [string]$Adresse, [string]$PublicKey, [string]$Dienstkonto)
 $ErrorActionPreference = 'Stop'
 $dir = 'C:\ProgramData\HWMonitor'
@@ -42,7 +42,7 @@ function Test-HWPath([string]$Path) {
         throw "Verknuepfung verweigert: $Path"
     }
 }
-function Get-HWMeasurement {
+function Get-HWLegacyMeasurement {
     $script = @'
 $ErrorActionPreference = 'Stop'
 $m = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 5
@@ -58,6 +58,138 @@ if ($null -eq $c.PercentProcessorTime -or !$d.Size -or $null -eq $d.FreeSpace -o
 } | ConvertTo-Json -Compress
 '@
     return 'powershell.exe -NoProfile -NonInteractive -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+}
+function Get-HWMeasurement {
+    $script = @'
+$ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+$rows=[Collections.ArrayList]::new()
+function Metric($id,$label,$unit,$v) {
+    if ($null -ne $v -and "$v".Trim() -ne '') {
+        [void]$rows.Add(@("$id","$label","$unit",$v))
+    }
+}
+function query($class) {
+    try { Get-CimInstance $class -OperationTimeoutSec 3 -ErrorAction Stop } catch {}
+}
+function space($id,$name,$total,$free) {
+    if ($total -gt 0) {
+        Metric "$id.size" "$name gesamt" GiB ($total/1GB)
+        if ($null -ne $free) {
+            Metric "$id.free" "$name frei" GiB ($free/1GB)
+            Metric "$id.used" "$name belegt" GiB (($total-$free)/1GB)
+            Metric "$id.pct" "$name Belegung" '%' (100*(1-$free/$total))
+        }
+    }
+}
+$o=query Win32_OperatingSystem
+$cpu=query Win32_PerfFormattedData_PerfOS_Processor
+$total=$cpu | Where-Object Name -eq '_Total'
+$drives=query Win32_LogicalDisk
+$root=$drives | Where-Object DeviceID -eq $o.SystemDrive
+if (!$root.Size -or $null -eq $root.FreeSpace -or !$o.TotalVisibleMemorySize -or $null -eq $o.FreePhysicalMemory -or $null -eq $total.PercentProcessorTime) { throw 'CIM' }
+Metric os Betriebssystem '' "$($o.Caption) $($o.Version) $($o.OSArchitecture)"
+Metric host Rechnername '' $o.CSName
+Metric tasks Prozesse '' $o.NumberOfProcesses
+foreach ($pc in query Win32_ComputerSystem) {
+    Metric model Modell '' "$($pc.Manufacturer) $($pc.Model)"
+    Metric cores 'Logische Prozessoren' '' $pc.NumberOfLogicalProcessors
+}
+foreach ($p in query Win32_Processor) {
+    $n=$p.DeviceID
+    Metric "$n.model" "$n Modell" '' $p.Name
+    Metric "$n.mhz" "$n Takt" MHz $p.CurrentClockSpeed
+    Metric "$n.max" "$n Max. Takt" MHz $p.MaxClockSpeed
+    Metric "$n.cores" "$n Kerne" '' $p.NumberOfCores
+}
+foreach ($c in $cpu) {
+    if ($c.Name -ne '_Total') { Metric "core.$($c.Name)" "CPU $($c.Name) Last" '%' $c.PercentProcessorTime }
+}
+space ram RAM ($o.TotalVisibleMemorySize*1KB) ($o.FreePhysicalMemory*1KB)
+space virt 'Virtueller Speicher' ($o.TotalVirtualMemorySize*1KB) ($o.FreeVirtualMemory*1KB)
+foreach ($d in $drives) {
+    if ($d.DriveType -in 2,3,6) {
+        $n=$d.DeviceID
+        space "vol.$n" "Laufwerk $n $($d.VolumeName)" $d.Size $d.FreeSpace
+        Metric "vol.$n.fs" "$n Dateisystem" '' $d.FileSystem
+    }
+}
+foreach ($d in query Win32_Volume) {
+    if (!$d.DriveLetter -and $d.DriveType -in 2,3,6) {
+        space $d.DeviceID "Volume $($d.Name) $($d.Label)" $d.Capacity $d.FreeSpace
+    }
+}
+foreach ($d in query Win32_DiskDrive) {
+    $n="Disk $($d.Index)"
+    $id="disk.$($d.DeviceID)"
+    Metric "$id.model" "$n Modell" '' $d.Model
+    Metric "$id.state" "$n Status" '' $d.Status
+    Metric "$id.parts" "$n Partitionen" '' $d.Partitions
+    if ($d.Size) { Metric "$id.size" "$n Groesse" GiB ($d.Size/1GB) }
+}
+foreach ($d in query Win32_DiskPartition) {
+    Metric "part.$($d.DeviceID)" "Partition $($d.DeviceID) $($d.Type)" GiB ($d.Size/1GB)
+}
+foreach ($d in query Win32_PerfFormattedData_PerfDisk_PhysicalDisk) {
+    $n=$d.Name
+    Metric "io.$n.r" "Disk $n Lesen" 'MiB/s' ($d.DiskReadBytesPersec/1MB)
+    Metric "io.$n.w" "Disk $n Schreiben" 'MiB/s' ($d.DiskWriteBytesPersec/1MB)
+    Metric "io.$n.q" "Disk $n Queue" '' $d.CurrentDiskQueueLength
+}
+foreach ($i in query Win32_PerfFormattedData_Tcpip_NetworkInterface) {
+    $n=$i.Name
+    Metric "net.$n.rx" "$n Empfang" 'Mbit/s' ($i.BytesReceivedPersec*8/1e6)
+    Metric "net.$n.tx" "$n Senden" 'Mbit/s' ($i.BytesSentPersec*8/1e6)
+    Metric "net.$n.link" "$n Bandbreite" 'Mbit/s' ($i.CurrentBandwidth/1e6)
+}
+foreach ($i in query Win32_VideoController) {
+    Metric "gpu.$($i.DeviceID)" "$($i.DeviceID) Grafik" '' $i.Name
+}
+$gpu=@{}
+foreach ($i in query Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine) {
+    if ($i.Name -match 'phys_(\d+)_eng_(\d+)_engtype_(.+)$') {
+        $engine=$Matches[1]+' '+$Matches[3]+' '+$Matches[2]
+        $gpu[$engine]+=[double]$i.UtilizationPercentage
+    }
+}
+foreach ($k in $gpu.Keys) { Metric "gpu.$k" "GPU $k" '%' ([math]::Min(100.0,[double]$gpu[$k])) }
+foreach ($i in query Win32_Battery) {
+    Metric "battery.$($i.DeviceID)" "$($i.DeviceID) Akku" '%' $i.EstimatedChargeRemaining
+}
+try {
+    foreach ($i in Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -OperationTimeoutSec 3) {
+        if ($i.CurrentTemperature -gt 0) { Metric "zone.$($i.InstanceName)" "ACPI $($i.InstanceName)" 'C' ($i.CurrentTemperature/10-273.15) }
+    }
+} catch {}
+try {
+    foreach ($i in Get-PhysicalDisk -ErrorAction Stop) {
+        $id="physical.$($i.DeviceId)"
+        $n="Disk $($i.DeviceId) $($i.FriendlyName)"
+        Metric "$id.health" "$n Zustand" '' "$($i.HealthStatus)"
+        Metric "$id.size" "$n Groesse" GiB ($i.Size/1GB)
+        try {
+            $s=$i | Get-StorageReliabilityCounter -ErrorAction Stop
+            Metric "$id.temp" "$n Temperatur" 'C' $s.Temperature
+            Metric "$id.wear" "$n Verschleiss" '%' $s.Wear
+            Metric "$id.hours" "$n Betriebsstunden" h $s.PowerOnHours
+        } catch {}
+    }
+} catch {}
+@{OS='windows';CPU=$total.PercentProcessorTime;RAM=100*(1-$o.FreePhysicalMemory/$o.TotalVisibleMemorySize)
+Disk=100*(1-$root.FreeSpace/$root.Size);Uptime=[math]::Floor(($o.LocalDateTime-$o.LastBootUpTime).TotalSeconds)
+Sensors=$rows} | ConvertTo-Json -Depth 5 -Compress
+'@
+    $bytes = [Text.Encoding]::UTF8.GetBytes($script.Replace("`r",''))
+    $memory = [IO.MemoryStream]::new()
+    $gzip = [IO.Compression.GZipStream]::new($memory,[IO.Compression.CompressionMode]::Compress)
+    $gzip.Write($bytes,0,$bytes.Length)
+    $gzip.Dispose()
+    $payload = [Convert]::ToBase64String($memory.ToArray())
+    $memory.Dispose()
+    $wrapper = "&([scriptblock]::Create([IO.StreamReader]::new([IO.Compression.GZipStream]::new([IO.MemoryStream]::new([Convert]::FromBase64String('$payload')),[IO.Compression.CompressionMode]0)).ReadToEnd()))"
+    $command = 'powershell.exe -NoProfile -NonInteractive -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($wrapper))
+    if ($command.Length -gt 7980) { throw 'Messbefehl zu lang' }
+    return $command
 }
 function New-HWAnswer([byte[]]$Query,[string]$Nonce,[string]$Text) {
     $ascii = [Text.Encoding]::ASCII
@@ -83,9 +215,16 @@ function Wait-HWPair([string]$HostKey) {
         $dns.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket,[Net.Sockets.SocketOptionName]::ReuseAddress,$true)
         $dns.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Any,5353))
         $dns.JoinMulticastGroup([ipaddress]'224.0.0.251')
+        foreach ($adapter in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+            if ($adapter.OperationalStatus -ne 'Up' -or !$adapter.SupportsMulticast) { continue }
+            foreach ($addr in $adapter.GetIPProperties().UnicastAddresses) {
+                if ($addr.Address.AddressFamily -ne 'InterNetwork') { continue }
+                try { $dns.JoinMulticastGroup([ipaddress]'224.0.0.251',$addr.Address) } catch [Net.Sockets.SocketException] {}
+            }
+        }
         $pair.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Any,49737))
         New-NetFirewallRule -Name $rule -DisplayName 'HW Monitor Setup' -Direction Inbound -Protocol UDP -LocalPort 5353,49737 -RemoteAddress LocalSubnet -Profile Private,Domain -Program (Get-Process -Id $PID).Path -Action Allow | Out-Null
-        Write-Host 'Im HW Monitor Konfigurator Rechner suchen und Verbinden waehlen. Abbruch mit Strg+C.'
+        Write-Host 'Im HW Monitor Konfigurator aktualisieren und Verbinden waehlen. Abbruch mit Strg+C.'
         $peer = [Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
         while ($true) {
             foreach ($socket in @($pair,$dns)) {
@@ -93,10 +232,11 @@ function Wait-HWPair([string]$HostKey) {
                 $data = $socket.Receive([ref]$peer)
                 $ip = $peer.Address.ToString()
                 if ($ip -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { continue }
-                if ($socket -eq $dns) {
+                if ($socket -eq $dns -or ($data.Length -eq ($question.Length+2))) {
                     if ($data.Length -eq ($question.Length+2) -and [Convert]::ToBase64String($data,2,$question.Length) -ceq $suffix) {
                         $answer = New-HWAnswer $data $nonce $txt
-                        [void]$dns.Send($answer,$answer.Length,$peer)
+                        [void]$socket.Send($answer,$answer.Length,$peer)
+                        Write-Host "Suchanfrage von $ip beantwortet."
                     }
                     continue
                 }
@@ -117,7 +257,6 @@ function Wait-HWPair([string]$HostKey) {
         Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
     }
 }
-if (!$Rolle) { $Rolle = 'Koppeln' }
 if ($Rolle -eq 'Pruefen') {
     if ($PublicKey) { Read-HWKey $PublicKey }
     Write-Host 'Messbefehl geprueft, Zeichen:' (Get-HWMeasurement).Length
@@ -126,6 +265,35 @@ if ($Rolle -eq 'Pruefen') {
 }
 if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw '64-Bit Windows PowerShell als Administrator starten'
+}
+if (!$Rolle) {
+    $Rolle = 'Koppeln'
+    if (Test-Path -LiteralPath "$env:SystemDrive\Users\hwmonitor\.ssh\authorized_keys" -PathType Leaf) {
+        $Rolle = 'Aktualisieren'
+    }
+}
+if ($Rolle -eq 'Aktualisieren') {
+    $account = Get-LocalUser -Name hwmonitor
+    if ($account.Description -ne 'HW Monitor SSH 3.0') { throw 'Kein verwaltetes HW Monitor Konto' }
+    $profilePath = "$env:SystemDrive\Users\hwmonitor"
+    $auth = "$profilePath\.ssh\authorized_keys"
+    foreach ($p in @($profilePath,"$profilePath\.ssh",$auth)) { Test-HWPath $p }
+    $old = (Get-Content -LiteralPath $auth -Raw).Trim()
+    if ($old -cnotmatch '^from="([0-9.]+)",restrict,command="([^"]+)" (ssh-ed25519 [A-Za-z0-9+/]+)$') { throw 'Fremder SSH-Eintrag bleibt erhalten' }
+    $address = $Matches[1]
+    $cmd = $Matches[2]
+    $pub = Read-HWKey $Matches[3]
+    $next = Get-HWMeasurement
+    if ($cmd -ceq $next) { Write-Host 'Bereits aktuell'; return }
+    $legacy=Get-HWLegacyMeasurement
+    $source=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($legacy.Split(' ')[-1])).Replace("`r",'')
+    $oldPrefix='powershell.exe -NoProfile -NonInteractive -EncodedCommand '
+    $known=@($source,$source.Replace("`n","`r`n")) | ForEach-Object { $oldPrefix+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($_)) }
+    if ($cmd -cnotin $known) { throw 'Unbekannter Messbefehl bleibt erhalten' }
+    $record = 'from="' + $address + '",restrict,command="' + $next + '" ' + $pub
+    Set-Content -LiteralPath $auth -Encoding ascii -Value $record
+    Write-Host 'Messbefehl aktualisiert. In Symcon Jetzt aktualisieren und Instanz neu oeffnen.'
+    return
 }
 if ($Rolle -eq 'Server') {
     Enable-HWSSH Client

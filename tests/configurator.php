@@ -24,7 +24,10 @@ function IPS_GetProperty($id,$key){
 function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>$id===101?'Keine Sensoren gewählt':'']); }
 function HW_LibreVersion($id){return '0.9.5 → Update 0.9.6';}
 function formFor($m){ return json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR); }
-$m = new HWMonitorConfigurator();
+$m = new class extends HWMonitorConfigurator {
+    public int $calls=0;
+    protected function discoverOffers(): string { $this->calls++; return ''; }
+};
 $m->Create();
 $m->props['Neighbours']=true;
 $m->props['Fritz']=true;
@@ -62,11 +65,14 @@ try {
 } finally { unlink($file); }
 echo "Configurator OK\n";
 
-$buttons = $form['elements'];
+$buttons = $form['elements'][0]['items'];
+assert(!$form['elements'][0]['expanded']);
+assert(!in_array('Erweitert',array_column($form['elements'],'caption'),true));
+assert(!in_array('Erweitert',array_column($buttons,'caption'),true));
 assert(array_column($buttons,'download') === ['HWMonitor.ps1','hwmonitor.sh']);
 assert(!str_contains(json_encode($buttons), 'ProgramData'));
 assert($m->SetupDownload('../README.md') === 'Unbekannte Datei.');
-$hashes=(new ReflectionClass($m))->getConstant('SETUP_HASHES');
+$hashes=(new ReflectionClass(HWMonitorConfigurator::class))->getConstant('SETUP_HASHES');
 foreach ($hashes as $name=>$sha) {
     assert(hash_file('sha256',__DIR__.'/../docs/setup/'.$name)===$sha);
 }
@@ -89,14 +95,15 @@ try {
         $packet=$prefix.hex2bin('c00c000c000100000005002320').$nonce.hex2bin('c00cc0330021000100000005002e00000000c24920')
             .$nonce."\x05local\0".hex2bin('c0330010000100000005').pack('nC',strlen($txt)+1,strlen($txt)).$txt;
         $pc=$method->invoke($m,$packet,$id,$peer);
+        assert($method->invoke($m,$packet,$id,'192.168.1.18:49737')===$pc);
         assert($pc['mode']===$mode && $pc['name']==='DELL' && $pc['key']===$pub);
         assert(!$method->invoke($m,$packet,'xx',$peer));
         assert(!$method->invoke($m,$packet,$id,'8.8.8.8:5353'));
         assert(!$method->invoke($m,$packet."\n",$id,$peer));
         $m->SetBuffer('Offers',json_encode([$nonce=>$pc]));
         $captions=array_column(formFor($m)['elements'],'caption');
-        assert(in_array('Rechner suchen (mDNS)',$captions,true));
-        assert(str_contains(implode(' ',$captions),'„Zulassen“'));
+        assert($m->calls>0 && !in_array('Rechner suchen (mDNS)',$captions,true));
+        assert(str_contains(implode(' ',array_column($buttons,'caption')),'„Zulassen“'));
         assert(str_contains(json_encode(formFor($m)),'Verbinden \u00b7 DELL'));
         $m->SetBuffer('Pending',json_encode([$pc['ip']=>$pc+['pub'=>$pub]]));
         $rows=formFor($m)['actions'][0]['values'];

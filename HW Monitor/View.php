@@ -81,27 +81,15 @@ trait HWView
         if (!in_array($mode, ['windows','linux'], true)) {
             return $this->publish([], 'Betriebsart prüfen');
         }
-        foreach ($this->sshRows() as $sensor) {
-            $id=$sensor['ident'];
-            $name=$this->sensorName($sensor,$sensor['label']);
-            if ($id==='Uptime') {
-                $this->RegisterVariableInteger($id,$name.' (s)','',0);
-            } else {
-                $this->RegisterVariableFloat($id,$name,'HW.Percent',0);
-            }
-        }
         $this->RegisterVariableBoolean('Available', 'Messung erfolgreich', '', 0);
         try {
             $values = $this->readProbe($mode);
         } catch (Throwable $e) {
+            $this->SetBuffer('SSHReadings','');
             $this->SetValue('Available', false);
             return $this->publish([], $e instanceof RuntimeException ? $e->getMessage() : 'Abfrage fehlgeschlagen');
         }
-        foreach ($values as $id=>$value) {
-            $this->SetValue($id, $value);
-        }
-        $this->SetValue('Available', true);
-        return $this->publish($this->sshMetrics($values));
+        return $this->acceptSSH($values);
     }
 
     private function renderHosts(array $hosts): string

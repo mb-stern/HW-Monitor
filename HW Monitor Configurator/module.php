@@ -20,6 +20,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
         $this->RegisterPropertyString('HostFile', $dir.'known_hosts');
         $this->RegisterPropertyString('Login', 'hwmonitor');
         $this->RegisterPropertyInteger('DefaultPort', 22);
+        $this->RegisterPropertyString('SetupIP','');
         $this->RegisterPropertyString('Hosts', '[]');
     }
 
@@ -48,8 +49,8 @@ class HWMonitorConfigurator extends IPSModuleStrict
     }
 
     private const SETUP_HASHES = [
-        'HWMonitor.ps1'=>'59b8c2a9b845c8e05a4c9f65be469c62b64101dbe9ec94e6e4251bae2cb3d7b4',
-        'hwmonitor.sh'=>'1394ad08e74d69b16a8745a4b21be1c809569a99cc81db903113b29321534a3c'
+        'HWMonitor.ps1'=>'bdf48b0629003fb16c2cb8a9f59985709e934e2e530ba0bede47d32cbf36fd71',
+        'hwmonitor.sh'=>'0e02ea908d92ef1bf301027bcc9c21067dfb9d10fb7a27a92e6c97a219a68ba8'
     ];
 
     public function SetupDownload(string $filename): string
@@ -138,34 +139,20 @@ class HWMonitorConfigurator extends IPSModuleStrict
             ['name'=>'display','caption'=>'Rechner','width'=>'auto'],
             ['name'=>'kind','caption'=>'Quelle','width'=>'135px'],
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
-            ['name'=>'state','caption'=>'Letzte Abfrage','width'=>'190px']
+            ['name'=>'state','caption'=>'Status','width'=>'190px']
         ];
         if (array_filter(array_column($computers,'version'))) {
             $columns[]=['name'=>'version','caption'=>'Libre-Version','width'=>'210px'];
         }
         return json_encode(['elements'=>[
-            ['type'=>'Label','caption'=>'Dieser Server und bestehende Instanzen sind bereits in der Liste. Für weitere Rechner einmalig SSH einrichten.'],
-            ...$setup,
-            ['type'=>'ExpansionPanel','caption'=>'Rechner vorbereiten – Anleitung (manuell)','expanded'=>false,'items'=>[
+            ['type'=>'ExpansionPanel','caption'=>'Skripte und Installation','expanded'=>false,'items'=>[
+                ...$this->setupInstructions(),
                 ['type'=>'Button','caption'=>'Anleitung und Quellcode auf GitHub','link'=>true,
                  'onClick'=>'echo "https://github.com/mb-stern/HW-Monitor/tree/development/docs/setup";'],
-                ['type'=>'Label','caption'=>'Manuell unter Windows als Administrator: .\\HWMonitor.ps1 -Rolle Server (bzw. Ziel oder Verbinden).'],
-                ['type'=>'Label','caption'=>'Manuell unter Linux: sudo bash hwmonitor.sh Server (bzw. Ziel oder Verbinden).'],
-                ['type'=>'Label','caption'=>'1. Auf dem Symcon-Server „Server“ wählen. Für mDNS ist der Server damit bereit. Nur bei manueller Kopplung den öffentlichen Schlüssel kopieren.'],
-                ['type'=>'Label','caption'=>'2. Auf dem Ziel „Ziel“ wählen. Server-IP und öffentliche Zeile einfügen. Den ausgegebenen Hostschlüssel kopieren.'],
-                ['type'=>'Label','caption'=>'3. Auf dem Server „Verbinden“ wählen. Ziel-IP und Hostschlüssel eingeben. Nach erfolgreicher Messung hier aktualisieren.'],
-                ['type'=>'Label','caption'=>'4. Rechner auswählen und erstellen. Symcon fragt ihn automatisch alle 30 Sekunden ab. Das Intervall ist in der Instanz einstellbar.'],
-                ['type'=>'Label','caption'=>'Für eine sofortige Abfrage in der Rechnerinstanz „Jetzt aktualisieren“ drücken.']
             ]],
-            ['type'=>'ExpansionPanel','caption'=>'Erweitert – nur bei abweichender Einrichtung','expanded'=>false,'items'=>[
-                ['type'=>'ValidationTextBox','name'=>'Ignore','caption'=>'Ausblenden (IP oder DNS-Name, kommagetrennt)'],
-                ['type'=>'ValidationTextBox','name'=>'KeyPath','caption'=>'Privater Schlüssel'],
-                ['type'=>'ValidationTextBox','name'=>'HostFile','caption'=>'known_hosts'],
-                ['type'=>'ValidationTextBox','name'=>'Login','caption'=>'Benutzer'],
-                ['type'=>'NumberSpinner','name'=>'DefaultPort','caption'=>'SSH-Port','minimum'=>1,'maximum'=>65535]
-            ]]
+            ...$setup
         ],'actions'=>[
-            ['type'=>'Configurator','name'=>'Devices','caption'=>'Rechner','rowCount'=>7,'columns'=>$columns,'values'=>$computers],
+            ['type'=>'Configurator','name'=>'Devices','caption'=>'Rechner','rowCount'=>max(3,min(10,count($computers))),'columns'=>$columns,'values'=>$computers],
             ['type'=>'ExpansionPanel','caption'=>'Gemeinsame HTML-Kachel','expanded'=>false,'items'=>[
                 ['type'=>'Configurator','name'=>'Overview','rowCount'=>2,'columns'=>[$columns[0]],'values'=>$overview]
             ]]

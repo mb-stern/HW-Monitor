@@ -130,9 +130,9 @@ trait HWLocal
         return $out;
     }
 
-    private function localSelection(array $metrics): array
+    private function localSelection(array $metrics,string $property='LocalSensors'): array
     {
-        $rows=json_decode($this->ReadPropertyString('LocalSensors'),true) ?: [];
+        $rows=json_decode($this->ReadPropertyString($property),true) ?: [];
         $saved=[];
         foreach ($rows as $r) {
             if (isset($r['ident'])) { $saved[$r['ident']]=$r; }
@@ -161,6 +161,18 @@ trait HWLocal
         return trim((is_float($v) ? str_replace('.',',',(string)$v) : (string)$v).' '.$m['unit']);
     }
 
+    private function metricColumns(): array
+    {
+        return [
+                    ['name'=>'variable','caption'=>'Variable','width'=>'90px','edit'=>['type'=>'CheckBox'],'save'=>true],
+                    ['name'=>'tile','caption'=>'Kachel','width'=>'80px','edit'=>['type'=>'CheckBox'],'save'=>true],
+                    ['name'=>'label','caption'=>'Messwert','width'=>'auto','save'=>true],
+                    ['name'=>'reading','caption'=>'Wert','width'=>'200px','save'=>false],
+                    $this->aliasColumn(), $this->styleColumn(),
+                    ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
+                ];
+    }
+
     private function localForm(): string
     {
         $metrics=$this->localMetrics(false);
@@ -172,14 +184,7 @@ trait HWLocal
             ['type'=>'Label','caption'=>'Lokale Abfrage mit PHP. Variable und Anzeige in der Kachel getrennt wählen. Werte in der Liste gelten beim Öffnen.'],
             ['type'=>'List','name'=>'LocalSensors','caption'=>'Lokale Sensoren','rowCount'=>16,
                 'add'=>false,'delete'=>false,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'values'=>$this->localSelection($metrics),
-                'columns'=>[
-                    ['name'=>'variable','caption'=>'Variable','width'=>'90px','edit'=>['type'=>'CheckBox'],'save'=>true],
-                    ['name'=>'tile','caption'=>'Kachel','width'=>'80px','edit'=>['type'=>'CheckBox'],'save'=>true],
-                    ['name'=>'label','caption'=>'Messwert','width'=>'auto','save'=>true],
-                    ['name'=>'reading','caption'=>'Wert','width'=>'200px','save'=>false],
-                    $this->aliasColumn(), $this->styleColumn(),
-                    ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
-                ]],
+                'columns'=>$this->metricColumns()],
             ['type'=>'Label','caption'=>'Abgewählte Variablen behalten ihren letzten Wert. Die Laufzeit bezieht sich auf den Symcon-Dienst.']
         ],'actions'=>[['type'=>'Button','caption'=>'Jetzt aktualisieren','onClick'=>'IPS_RequestAction($id, "ManualUpdate", 0);']]],
         JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
@@ -194,10 +199,15 @@ trait HWLocal
             $this->SendDebug('Lokal',$e->getMessage(),0);
             return $this->publish([],'Lokale Systemabfrage fehlgeschlagen');
         }
+        return $this->publishSelection($metrics,$this->localSelection($metrics),'local');
+    }
+
+    private function publishSelection(array $metrics,array $rows,string $source): bool
+    {
         $cards=[];
         $missing=[];
         $count=0;
-        foreach ($this->localSelection($metrics) as $row) {
+        foreach ($rows as $row) {
             if (!$row['tile'] && !$row['variable']) { continue; }
             $id=$row['ident'];
             $m=$metrics[$id] ?? null;
@@ -222,7 +232,7 @@ trait HWLocal
             }
             if ($row['tile']) {
                 $cards[]=[$label,$m['unit']==='%' ? $v : $this->localText($m),'',$row['style'],
-                    is_string($v) ? null : $v,$m['unit'],$id,'local:'.$id,null,null];
+                    is_string($v) ? null : $v,$m['unit'],$id,$source.':'.$id,null,null];
             }
         }
         $error=$missing ? 'Nicht verfügbar: '.implode(', ',array_slice($missing,0,3)) : '';

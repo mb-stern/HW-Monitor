@@ -99,13 +99,14 @@ class HWMonitor extends IPSModuleStrict
             }
             $fields[]=$this->periodField();
             if ($mode!=='libre') {
-                $fields[]=['type'=>'List','name'=>'SSHCharts','caption'=>'Darstellung in der Kachel',
-                    'rowCount'=>4,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
-                    'columns'=>[
-                        ['name'=>'label','caption'=>'Sensor','width'=>'auto','save'=>false],
-                        $this->aliasColumn(), $this->styleColumn(),
-                        ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
-                    ],'values'=>$this->sshRows()];
+                $metrics=json_decode($this->GetBuffer('SSHReadings'),true) ?: [];
+                $info=!$metrics ? 'Noch keine Messwerte. Verbindung prüfen und nach der ersten Abfrage erneut öffnen.'
+                    : (count($metrics)===4 ? 'Nur Basiswerte. Für weitere Sensoren das neue Zielskript mit Aktualisieren ausführen.' :
+                        count($metrics).' SSH-Sensoren · Werte der letzten Abfrage. Variable und Kachel getrennt wählen.');
+                $fields[]=['type'=>'Label','caption'=>$info];
+                $fields[]=['type'=>'List','name'=>'SSHCharts','caption'=>'SSH-Sensoren',
+                    'rowCount'=>16,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                    'columns'=>$this->metricColumns(),'values'=>$this->sshRows($metrics)];
             }
             $fields[]=['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'];
         }

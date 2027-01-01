@@ -45,32 +45,19 @@ trait HWCharts
         ]];
     }
 
-    private function sshRows(): array
+    private function sshRows(?array $metrics=null): array
     {
-        $saved=array_column(json_decode($this->ReadPropertyString('SSHCharts'),true) ?: [],null,'ident');
-        $rows=[];
-        $ids=array_unique(array_merge(array_keys($saved),array_keys(self::SSH_LABELS)));
-        foreach ($ids as $ident) {
-            if (!isset(self::SSH_LABELS[$ident])) { continue; }
-            $label=self::SSH_LABELS[$ident];
-            $alias=(string)($saved[$ident]['alias'] ?? '');
-            $style=$saved[$ident]['style'] ?? ($ident==='Uptime' ? 'value' : 'bar');
-            $rows[]=compact('ident','label','alias','style');
+        $metrics ??= json_decode($this->GetBuffer('SSHReadings'),true) ?: [];
+        foreach (self::SSH_LABELS as $id=>$name) {
+            $metrics[$id] ??= ['name'=>$name,'unit'=>$id==='Uptime'?'s':'%','value'=>null];
         }
-        return $rows;
+        return $this->localSelection($metrics,'SSHCharts');
     }
 
-    private function sshMetrics(array $values): array
+    private function acceptSSH(array $metrics): bool
     {
-        $cards=[];
-        foreach ($this->sshRows() as $r) {
-            $id=$r['ident'];
-            $n=$values[$id];
-            $isTime=$id==='Uptime';
-            $text=$isTime ? sprintf('%d T %02d h %02d min',intdiv($n,86400),intdiv($n,3600)%24,intdiv($n,60)%60) : $n;
-            $cards[]=[$this->sensorName($r,$r['label']),$text,'',$r['style'],$n,$isTime?'s':'%',$id];
-        }
-        return $cards;
+        $this->SetBuffer('SSHReadings',json_encode($metrics,JSON_PRESERVE_ZERO_FRACTION|JSON_INVALID_UTF8_SUBSTITUTE));
+        return $this->publishSelection($metrics,$this->sshRows($metrics),'ssh');
     }
 
     private function archiveSeed(string $ident,int $from,int $now): array

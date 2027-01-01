@@ -21,7 +21,7 @@ trait HWEnrollment
     private const QUESTION = "\x0a_hwmonitor\x04_udp\x05local\0\0\x0c\0\x01";
     private function readOffer(string $packet,string $id,string $peer): ?array
     {
-        if (!str_ends_with($peer,':5353')) { return null; }
+        if (!str_ends_with($peer,':5353') && !str_ends_with($peer,':49737')) { return null; }
         $ip = explode(':',$peer)[0];
         $prefix = $id.pack('n*',0x8400,1,1,0,2).self::QUESTION;
         if (!$this->lanAddress($ip) || !str_starts_with($packet,$prefix)) { return null; }
@@ -39,37 +39,57 @@ trait HWEnrollment
         return ['ip'=>$ip,'mode'=>$m[1],'name'=>$m[2],'nonce'=>$m[3],'key'=>'ssh-ed25519 '.$m[4]];
     }
 
-    public function Discover(): void
+    protected function discoverOffers(): string
     {
         $this->SetBuffer('Offers','[]');
-        $sock = @stream_socket_client('udp://224.0.0.251:5353',$errno,$error,1);
-        if (!$sock) { echo 'mDNS nicht verfügbar. Netzwerk prüfen.'; return; }
-        $id = random_bytes(2);
-        $query = $id.pack('n*',0,1,0,0,0).self::QUESTION;
-        $offers = [];
-        try {
-            // A connected UDP socket filters out answers from individual hosts.
-            $local = explode(':',stream_socket_get_name($sock,false))[0];
-        } finally { fclose($sock); }
-        if (!$this->lanAddress($local)) { echo 'Keine private IPv4 für mDNS.'; return; }
-        $sock = @stream_socket_server('udp://'.$local.':0',$errno,$error,STREAM_SERVER_BIND);
-        if (!$sock) { echo 'UDP nicht verfügbar.'; return; }
-        try {
-            stream_set_blocking($sock,false);
-            if (@stream_socket_sendto($sock,$query,0,'224.0.0.251:5353')!==strlen($query)) {
-                echo 'mDNS-Anfrage fehlgeschlagen.'; return;
+        $target=trim($this->ReadPropertyString('SetupIP'));
+        if ($target!=='' && !$this->lanAddress($target)) { return 'Für die direkte Suche eine private IPv4-Adresse eintragen.'; }
+        $destination=$target!=='' ? $target.':49737' : '224.0.0.251:5353';
+        $ips=[];
+        $route=@stream_socket_client('udp://'.$destination,$errno,$error,1);
+        if ($route) {
+            $ips[]=explode(':',(string)stream_socket_get_name($route,false))[0];
+            fclose($route);
+        }
+        if ($target==='' && function_exists('Sys_GetNetworkInfo')) {
+            foreach (Sys_GetNetworkInfo() as $adapter) {
+                if (is_string($adapter['IP'] ?? null)) { $ips[]=$adapter['IP']; }
             }
+        }
+        $id=random_bytes(2);
+        $query=$id.pack('n*',0,1,0,0,0).self::QUESTION;
+        $offers=$sockets=[];
+        try {
+            foreach (array_unique($ips) as $local) {
+                if (!$this->lanAddress($local) || count($sockets)>=12) { continue; }
+                $sock=@stream_socket_server('udp://'.$local.':0',$errno,$error,STREAM_SERVER_BIND);
+                if (!$sock) { continue; }
+                stream_set_blocking($sock,false);
+                if (@stream_socket_sendto($sock,$query,0,$destination)!==strlen($query)) { fclose($sock); continue; }
+                $sockets[$local]=$sock;
+            }
+            if (!$sockets) { return 'Keine lokale IPv4 für die Suche. Netzwerk und UDP prüfen.'; }
             $end=microtime(true)+1.2;
+            $retry=$end-0.65;
             while (microtime(true)<$end && count($offers)<32) {
-                $packet=@stream_socket_recvfrom($sock,512,0,$peer);
-                if ($packet===false || $packet==='') { usleep(15000); continue; }
-                $pc=$this->readOffer($packet,$id,(string)$peer);
-                if ($pc && $pc['ip']!==$local) { $offers[$pc['nonce']]=$pc+['server'=>$local]; }
+                foreach ($sockets as $local=>$sock) {
+                    $packet=@stream_socket_recvfrom($sock,512,0,$peer);
+                    if (!$packet) { continue; }
+                    $pc=$this->readOffer($packet,$id,(string)$peer);
+                    if (!$pc || in_array($pc['ip'],$ips,true) || ($target!=='' && $pc['ip']!==$target)) { continue; }
+                    $offers[$pc['nonce']] ??= $pc+['server'=>$local];
+                }
+                if ($retry && microtime(true)>$retry) {
+                    foreach ($sockets as $sock) { @stream_socket_sendto($sock,$query,0,$destination); }
+                    $retry=0;
+                }
+                usleep(12000);
             }
-        } finally { fclose($sock); }
+        } finally { foreach ($sockets as $sock) { fclose($sock); } }
         $this->SetBuffer('Offers',json_encode($offers));
-        $this->ReloadForm();
-        if (!$offers) { echo 'Kein offenes Setup gefunden. Skript starten, gleiches LAN und Firewall prüfen.'; }
+        if ($offers) { return ''; }
+        return $target!=='' ? 'Keine Antwort von '.$target.'. Neues Setup geöffnet lassen und UDP 49737 prüfen.'
+            : 'Kein neues Gerät gefunden. Ziel-IP bei Bedarf unter „Skripte und Installation“ eintragen.';
     }
 
     public function PairDevice(string $nonce): string
@@ -101,25 +121,32 @@ trait HWEnrollment
         $this->ReloadForm();
     }
 
-    private function setupButtons(array $ignored,array $existing): array
+    private function setupInstructions(): array
     {
-        $items=[
-            ['type'=>'Label','caption'=>'Windows meldet „nicht digital signiert“? Erst Quelle und Datei prüfen. Dann im Download-Ordner Rechtsklick auf HWMonitor.ps1 → Eigenschaften → Allgemein.'],
-            ['type'=>'Label','caption'=>'Unter Sicherheit „Zulassen“ anhaken → Übernehmen → OK. Die PowerShell-Richtlinie bleibt unverändert.'],
-            ['type'=>'Label','caption'=>'Windows PowerShell ISE als Administrator öffnen, Skript laden und F5 drücken. Linux: sudo bash hwmonitor.sh.'],
-            ['type'=>'Label','caption'=>'Die erste Installation von OpenSSH unter Windows kann mehrere Minuten dauern, auch ohne sichtbaren Fortschritt. Das Fenster offen lassen und das Skript nicht erneut starten.']
-        ];
+        $items=[];
         foreach (['HWMonitor.ps1'=>'Windows','hwmonitor.sh'=>'Linux'] as $file=>$label) {
             $items[]=['type'=>'Button','caption'=>$label.' herunterladen','download'=>$file,
                 'onClick'=>'echo HWC_SetupDownload($id, "'.$file.'");'];
         }
+        $items[]=['type'=>'Label','caption'=>'Windows: PowerShell ISE als Administrator öffnen und F5 drücken. OpenSSH kann mehrere Minuten benötigen.'];
+        $items[]=['type'=>'Label','caption'=>'Bei „nicht digital signiert“ die Datei prüfen. Rechtsklick → Eigenschaften → „Zulassen“ → Übernehmen → OK.'];
+        $items[]=['type'=>'Label','caption'=>'Linux: sudo bash hwmonitor.sh'];
+        $items[]=['type'=>'Label','caption'=>'Skript offen lassen und hier aktualisieren. Bereits gekoppelte Geräte erhalten beim erneuten Start den neuen Messbefehl.'];
+        $items[]=['type'=>'ValidationTextBox','name'=>'SetupIP','caption'=>'Optional: Ziel-IPv4 statt mDNS (leeren für automatische Suche)'];
+        return $items;
+    }
+
+    private function setupButtons(array $ignored,array $existing): array
+    {
+        $items=[];
         if (!$this->publicKey()) {
-            $items[]=['type'=>'Label','caption'=>'Zum Koppeln einmalig das SSH-Schlüsselpaar am Symcon-Server vorbereiten. Siehe Anleitung.'];
+            $items[]=['type'=>'Label','caption'=>'SSH-Schlüssel fehlt. Siehe „Skripte und Installation“ → Anleitung.'];
             return $items;
         }
-        $items[]=['type'=>'Label','caption'=>'Skript am Ziel starten und offen lassen. Nach dem Verbinden Prüfcode am Ziel vergleichen und bestätigen. Erst nach Erfolg aktualisieren und erstellen.'];
-        $items[]=['type'=>'Button','caption'=>'Rechner suchen (mDNS)','onClick'=>'HWC_Discover($id);'];
+        try { $message=$this->discoverOffers(); }
+        catch (Throwable $e) { $message='Suche fehlgeschlagen. Debug prüfen.'; $this->SendDebug('Suche',$e->getMessage(),0); }
         $pending=json_decode($this->GetBuffer('Pending'),true) ?: [];
+        if ($message!=='' && !$pending) { $items[]=['type'=>'Label','caption'=>$message]; }
         foreach ($pending as $ip=>$entry) {
             if (!isset($entry['code']) || in_array($ip,$ignored,true) || isset($existing[$ip.':22'])) { continue; }
             $items[]=['type'=>'Label','caption'=>$entry['name'].' · '.$ip.' · Prüfcode '.$entry['code']];

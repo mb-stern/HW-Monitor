@@ -2,6 +2,10 @@
 
 [Lokale Sensoren, SSH und Gesamtübersicht](../README.md) · [Installationsskripte](../docs/setup/README.md)
 
+## SSH für Windows und Linux
+
+Im Konfigurator **Skripte und Installation** aufklappen, das passende Skript am Ziel starten und den Konfigurator aktualisieren. Bei einer bestehenden Kopplung das neue Skript einmal zur Aktualisierung ausführen. In der Rechnerinstanz nach der ersten Messung **SSH-Sensoren** öffnen und Variable und Kachel getrennt auswählen. [Messwerte und Hinweise](../README.md)
+
 ## Libre Hardware Monitor einrichten
 
 1. In Libre Hardware Monitor den Webserver aktivieren. Prüfen, ob `http://<Adresse>:8085/data.json` vom Symcon-Server erreichbar ist.

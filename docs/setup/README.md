@@ -2,30 +2,46 @@
 
 Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und diese Instanz direkt in die Kachelvisualisierung aufnehmen.
 
-## Windows und Linux koppeln · Build 11
+## SSH-Sensoren · Build 14
+
+**Neu einrichten oder aktualisieren** – Im Konfigurator **Skripte und Installation** öffnen. Das aktuelle Skript auf dem Ziel starten. Windows über die PowerShell ISE als Administrator mit **F5**, Linux mit `sudo bash hwmonitor.sh`. OpenSSH kann installiert bleiben. Ein bereits vom Setup gekoppeltes Ziel erkennt das Skript an der Schlüsseldatei. Es aktualisiert den bekannten Vier-Werte-Messbefehl und behält Server-IP und Schlüssel bei. Bei abweichenden Einträgen bricht es ab. Manuell verwaltete Schlüssel vor jeder Änderung prüfen. Ohne aktualisierten festen Messbefehl erscheinen weiter nur die vier Basiswerte.
+
+**Sensoren wählen** – In der Rechnerinstanz **Jetzt aktualisieren**, anschließend die Instanz erneut öffnen. Unter **SSH-Sensoren** pro Zeile **Variable** und **Kachel** unabhängig aktivieren. Nur CPU, RAM, Systemlaufwerk und Betriebszeit sind voreingestellt. Neue Werte bleiben zunächst abgewählt. Eigene Namen, Reihenfolge per Drag & Drop und Darstellung (Wert, Balken, Gauge oder Verlauf) einstellen und übernehmen. Textwerte erscheinen als Text. Abgewählte Variablen behalten ihren letzten Wert. Bei fehlenden Sensoren bleibt die Auswahl erhalten und die Kachel zeigt einen Strich.
+
+| Bereich | Windows | Linux |
+|---|---|---|
+| System | Windows-Version, Modell, Prozessor, logische CPUs, Auslastung pro CPU, Takt, Prozesse | Distribution, Kernel, Modell, CPU, Auslastung und Takt je CPU, Prozesse, Systemlast |
+| Speicher | RAM und virtueller Speicher | RAM, Cache und Swap |
+| Laufwerke | Lokale Laufwerke, Volumes ohne Buchstaben, Partitionen, physische Datenträger, Modell, Status, Lese- und Schreibraten | Blockgeräte einschließlich Partitionen, Modelle, Status, Lese- und Schreibraten, lokale eingehängte Dateisysteme |
+| Netzwerk | Empfang, Senden und Bandbreite je Schnittstelle | Empfang, Senden und Verbindungsgeschwindigkeit |
+| Hardware nach Verfügbarkeit | Akku, GPU und GPU-Engines, ACPI-Temperaturen, Laufwerkstemperatur, Verschleiß und Betriebsstunden | hwmon und Thermalzonen, Temperatur, Lüfter, Spannung, Strom, Leistung, GPU-Last und Akku |
+
+Ein physischer Datenträger kann mehrere Volumes enthalten. Gesamt, frei, belegt und Prozent beziehen sich auf Dateisysteme. Ein nicht eingehängter Datenträger meldet keine Belegung. Bei RAID, virtuellen Maschinen, fehlenden Treibern und eingeschränkten Zugriffsrechten sieht das Messkonto nur die vom Betriebssystem freigegebenen Geräte und Sensoren. ACPI-Zonen sind nicht automatisch CPU-Temperaturen. Das Messkonto braucht keine Administratorrechte. Das automatische Setup verwendet dafür das separate Konto `hwmonitor`. Ein vorhandenes eigenes SSH-Konto kann manuell in einer Rechnerinstanz eingerichtet werden. Für Linux werden Python 3.7 oder neuer unter `/usr/bin/python3` und gzip benötigt.
+
+## Windows und Linux koppeln
 
 Der **HW Monitor Configurator** sucht gezielt nach offenen Einrichtungsskripten im lokalen Netz. Beide Downloads sind allgemein verwendbar und laufen nicht ab. Der lokale Symcon-Server und Libre-Instanzen brauchen keine SSH-Einrichtung.
 
-1. **Einmalig am Symcon-Server** benötigt der Symcon-Dienst einen OpenSSH-Client und Zugriff auf `nas` und `nas.pub`. Wenn **Rechner suchen (mDNS)** sichtbar ist, wurde das Schlüsselpaar gefunden. Sonst im Skriptordner als Administrator `.\HWMonitor.ps1 -Rolle Server` oder unter Linux `sudo bash hwmonitor.sh Server` ausführen. Ein vollständiges vorhandenes Schlüsselpaar bleibt erhalten.
-2. **Am Zielrechner** das passende Skript aus dem Konfigurator herunterladen. Vor dem Start Quelle und Datei prüfen. Das Skript kann OpenSSH installieren und Hostschlüssel erzeugen. Das Fenster nach dem Start offen lassen.
+1. **Einmalig am Symcon-Server** benötigt der Symcon-Dienst einen OpenSSH-Client und Zugriff auf `nas` und `nas.pub`. Falls im Konfigurator der Hinweis „SSH-Schlüssel fehlt“ erscheint, im Skriptordner als Administrator `.\HWMonitor.ps1 -Rolle Server` oder unter Linux `sudo bash hwmonitor.sh Server` ausführen. Ein vollständiges vorhandenes Schlüsselpaar bleibt erhalten.
+2. **Am Zielrechner** das passende Skript unter **Skripte und Installation** herunterladen. Vor dem Start Quelle und Datei prüfen. Das Skript kann OpenSSH installieren und Hostschlüssel erzeugen. Das Fenster nach dem Start offen lassen.
    - **Windows** – Die 64-Bit Windows PowerShell ISE als Administrator öffnen, `HWMonitor.ps1` laden und **F5** drücken.
    - **Beim ersten Start** – Die erste Installation von OpenSSH unter Windows kann mehrere Minuten dauern, auch ohne sichtbaren Fortschritt. Das Fenster offen lassen und das Skript nicht erneut starten. Erst wenn das Skript zur Rechnersuche auffordert, mit Schritt 3 fortfahren.
    - **Bei der Windows-Meldung „nicht digital signiert“** im Download-Ordner mit der rechten Maustaste auf `HWMonitor.ps1` klicken. Unter **Eigenschaften → Allgemein → Sicherheit** das Häkchen bei **Zulassen** setzen. Mit **Übernehmen → OK** bestätigen und das Skript in der ISE erneut mit **F5** starten. Die Freigabe gilt nur für diese Datei. Die PowerShell-Richtlinie bleibt unverändert. Fehlt **Zulassen** oder bleibt die Sperre bestehen, die geltenden Richtlinien prüfen.
    - **Linux** – Mit systemd und Python ab 3.7 im Downloadordner `sudo bash hwmonitor.sh` ausführen.
-3. **In Symcon** auf **Rechner suchen (mDNS)** und beim passenden Namen und der richtigen IP auf **Verbinden** klicken. Die Suchergebnisse werden bei jeder Suche ersetzt. Ausgeblendete IPs und bestehende SSH-Ziele auf Port 22 werden übersprungen.
+3. **In Symcon** den Konfigurator öffnen oder **Aktualisieren** wählen. Die Suche startet automatisch. Beim passenden Rechner auf **Verbinden** klicken. Fehlt er, unter **Skripte und Installation** seine private IPv4-Adresse eintragen und übernehmen. Bei direkter Suche muss das neue Skript laufen. Das Feld für die automatische Suche wieder leeren.
 4. **Am Zielrechner** Server-IP und alle zwölf Zeichen des Prüfcodes mit Symcon vergleichen. Nur bei Übereinstimmung mit **J** bestätigen. Andernfalls abbrechen. Das Skript richtet das eingeschränkte Konto `hwmonitor` und den automatischen SSH-Start ein.
 5. **Nach der Erfolgsmeldung am Ziel** in Symcon **Aktualisieren**, Rechner auswählen und **Erstellen**. Die Zeile „Nach Bestätigung erstellen“ zeigt einen Verbindungsversuch. Erst die erste SSH-Abfrage prüft die Verbindung. Bei Abbruch **Kopplungsversuch verwerfen** wählen und bei Bedarf neu suchen. Verwerfen entfernt nur den Vorschlag in Symcon. Es entzieht keinen bereits erteilten SSH-Zugriff.
 
 ### Netzwerk und Sicherheit
 
-- Beide Rechner brauchen ein gemeinsames vertrauenswürdiges LAN mit privater IPv4-Adresse. Die Suche verwendet die Standardschnittstelle für mDNS (UDP 5353, `224.0.0.251`, `_hwmonitor._udp.local`). Das laufende Skript antwortet mit Name, Betriebssystem, zufälliger Sitzungskennung und öffentlichem Hostschlüssel. Die Kopplungsanfrage geht per UDP 49737 ans Ziel. Diese Angaben sind im LAN lesbar. Der Vergleich bindet beide öffentlichen Schlüssel, Serveradresse und Sitzung an den Prüfcode. Private Schlüssel bleiben auf ihren Rechnern.
-- Das Windows-Skript legt während der Kopplung eine temporäre Firewallregel für das lokale Subnetz in privaten Netzwerken und Domänen an. Unter Linux müssen die beiden UDP-Ports während der Einrichtung erreichbar sein. Bei blockiertem Multicast, mehreren Netzwerkkarten, belegten Ports oder getrennten VLANs die manuelle Einrichtung verwenden. Keine Portweiterleitung ins Internet einrichten.
+- Beide Rechner brauchen ein gemeinsames vertrauenswürdiges LAN mit privater IPv4-Adresse. Die Suche verwendet lokale IPv4-Schnittstellen für mDNS (UDP 5353, `224.0.0.251`, `_hwmonitor._udp.local`). Das laufende Skript antwortet mit Name, Betriebssystem, zufälliger Sitzungskennung und öffentlichem Hostschlüssel. Die Kopplungsanfrage geht per UDP 49737 ans Ziel. Diese Angaben sind im LAN lesbar. Der Vergleich bindet beide öffentlichen Schlüssel, Serveradresse und Sitzung an den Prüfcode. Private Schlüssel bleiben auf ihren Rechnern.
+- Das Windows-Skript legt während der Kopplung eine temporäre Firewallregel für das lokale Subnetz in privaten Netzwerken und Domänen an. Unter Linux müssen die beiden UDP-Ports während der Einrichtung erreichbar sein. Bei blockiertem Multicast zuerst die direkte Suche über die Ziel-IP (UDP 49737) versuchen. Bei getrennten Netzen die manuelle Einrichtung verwenden. Keine Portweiterleitung ins Internet einrichten.
 - Nach Ende des Skripts braucht HW Monitor nur SSH vom Symcon-Server zum Ziel (TCP 22). Vorhandene Firewallregeln prüfen und Zugriff auf den Server als Quelle begrenzen. Möglichst feste IP-Adressen verwenden. Das Modul prüft den gespeicherten SSH-Hostschlüssel. Der eingerichtete Benutzerschlüssel darf nur von der bestätigten Server-IP den festen Messbefehl ausführen. Kein zusätzlicher Monitoring-Dienst und kein Rückruf an Symcon.
-- Die Vorschläge sind bis zum Neustart flüchtig. Nach einem Neustart vor dem Erstellen das Skript erneut ausführen. Bereits erstellte Instanzen bleiben erhalten. Für abweichende Ports oder Benutzer die manuelle Einrichtung verwenden.
+- Die Vorschläge sind bis zum Neustart flüchtig. Bei einem Neustart vor dem Erstellen die Kopplung ausdrücklich über `.\HWMonitor.ps1 -Rolle Koppeln` oder `sudo bash hwmonitor.sh Koppeln` wiederholen. Bereits erstellte Instanzen bleiben erhalten. Für abweichende Ports oder Benutzer die manuelle Einrichtung verwenden.
 
 ## Manuelle Einrichtung
 
-Im Konfigurator **Windows herunterladen** oder **Linux herunterladen** wählen. Symcon lädt das Skript von GitHub und prüft vor der Ausgabe die SHA-256-Prüfsumme. Der Download startet keine Installation. Alternativ den Ordner `docs/setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
+Unter **Skripte und Installation** im Konfigurator **Windows herunterladen** oder **Linux herunterladen** wählen. Symcon lädt das Skript von GitHub und prüft vor der Ausgabe die SHA-256-Prüfsumme. Der Download startet keine Installation. Alternativ den Ordner `docs/setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
 
 | Rolle | Wo ausführen? | Windows PowerShell (64 Bit, Administrator) | Linux mit Bash und systemd |
 |---|---|---|---|
@@ -33,7 +49,7 @@ Im Konfigurator **Windows herunterladen** oder **Linux herunterladen** wählen. 
 | Ziel | Einmal auf jedem überwachten Rechner | `.\HWMonitor.ps1 -Rolle Ziel` | `sudo bash hwmonitor.sh Ziel` |
 | Verbinden | Pro Ziel wieder auf dem Symcon-Server | `.\HWMonitor.ps1 -Rolle Verbinden` | `sudo bash hwmonitor.sh Verbinden` |
 
-[Windows-Skript](HWMonitor.ps1) · [Linux-Skript](hwmonitor.sh). Über **Download raw file** speichern. Vor dem Start prüfen. Bei einer Windows-Signaturmeldung die Hinweise in Schritt 2 oben beachten. Ohne Parameter startet die mDNS-Kopplung. Für die manuelle Einrichtung die Rolle ausdrücklich angeben. Die Befehle in der Tabelle setzen voraus, dass du im Ordner der Skripte bist.
+[Windows-Skript](HWMonitor.ps1) · [Linux-Skript](hwmonitor.sh). Über **Download raw file** speichern. Vor dem Start prüfen. Bei einer Windows-Signaturmeldung die Hinweise in Schritt 2 oben beachten. Ohne Parameter startet die Kopplung oder die Aktualisierung einer bestehenden Einrichtung. Für die manuelle Einrichtung die Rolle ausdrücklich angeben. Die Befehle in der Tabelle setzen voraus, dass du im Ordner der Skripte bist.
 
 ## 1. Server
 
@@ -50,7 +66,7 @@ Die ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche Benutzerschlüsse
 
 ## 2. Ziel
 
-Zuerst die feste IPv4-Adresse des **Symcon-Servers** und dann den öffentlichen Schlüssel aus Schritt 1 einfügen. Das Skript richtet OpenSSH, den automatischen Start des SSH-Dienstes und ein eigenes Konto `hwmonitor` ohne Administratorrechte ein. Der Schlüssel ist auf diese Quell-IP und den eingebetteten Messbefehl beschränkt. Er liefert CPU, RAM, Systemlaufwerk und Betriebszeit. Ein Shell-Test mit `hostname` liefert deshalb ebenfalls die Messdaten. Ein fremdes bestehendes Konto oder abweichende Schlüssel werden nicht überschrieben.
+Zuerst die feste IPv4-Adresse des **Symcon-Servers** und dann den öffentlichen Schlüssel aus Schritt 1 einfügen. Das Skript richtet OpenSSH, den automatischen Start des SSH-Dienstes und ein eigenes Konto `hwmonitor` ohne Administratorrechte ein. Der Schlüssel ist auf diese Quell-IP und den eingebetteten Messbefehl beschränkt. Er liefert die Basiswerte und die verfügbaren SSH-Sensoren. Ein Shell-Test mit `hostname` liefert deshalb ebenfalls die Messdaten. Ein fremdes bestehendes Konto oder abweichende Schlüssel werden nicht überschrieben.
 
 - Windows mit Standardprofilen unter `C:\Users` und OpenSSH als optionaler Windows-Komponente. Das Konto erhält ein zufälliges Kennwort und Zugriff auf Leistungsdaten. Das Skript begrenzt eine neu eingerichtete SSH-Firewallregel auf die Server-IP. Vorhandene Regeln eigenständig prüfen.
 - Linux mit systemd und apt oder dnf. Bei anderen Distributionen OpenSSH zuvor installieren. Vorhandene Firewallregeln werden unter Linux nicht geändert. TCP 22 nur vom Symcon-Server zulassen. Keine Portweiterleitung aus dem Internet einrichten.
@@ -62,7 +78,7 @@ Die am Ende ausgegebene Zeile **ssh-ed25519 ...** ist der öffentliche **Hostsch
 
 Auf dem Symcon-Server die IPv4-Adresse des **Zielrechners** und dessen öffentlichen Hostschlüssel aus Schritt 2 eingeben. Der Hostschlüssel wird in known_hosts hinterlegt. Abweichende vorhandene Einträge nicht ungeprüft ersetzen. Die SSH-Abfrage sollte vier Messwerte und bei neuen Zielen das Feld `OS` liefern. Das Skript ergänzt in `known_hosts` einen Kommentar mit IP, Betriebssystem und öffentlichem Hostschlüssel. Beim Aktualisieren erkennt der Konfigurator das Ziel ohne Routeranbindung. Der Kommentar ersetzt keinen SSH-Schlüsseleintrag. Bei geändertem Hostschlüssel wird die alte OS-Kennung ignoriert.
 
-Bereits eingerichtete ältere Zielskripte liefern weiterhin Messwerte ohne `OS`. Dann einmalig eine HW-Monitor-Instanz direkt mit Windows SSH oder Linux SSH einrichten. Der Konfigurator zeigt sie automatisch an. Keine bestehenden Schlüssel löschen oder überschreiben. Für einen Wechsel des fest hinterlegten Messbefehls die vorhandene authorized_keys manuell prüfen. Unter Windows läuft dieser Test mit dem aufrufenden Administrator. Deshalb anschließend die Abfrage auch in Symcon unter dem Dienstkonto testen.
+Bereits eingerichtete ältere Zielskripte liefern weiterhin Messwerte ohne `OS`. Dann einmalig eine HW-Monitor-Instanz direkt mit Windows SSH oder Linux SSH einrichten. Der Konfigurator zeigt sie automatisch an. Keine bestehenden Schlüssel löschen oder überschreiben. Bei unbekanntem Messbefehl die vorhandene authorized_keys manuell prüfen. Unter Windows läuft dieser Test mit dem aufrufenden Administrator. Deshalb anschließend die Abfrage auch in Symcon unter dem Dienstkonto testen.
 
 ## 4. Konfigurator und Kachel
 

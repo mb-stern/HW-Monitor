@@ -210,7 +210,7 @@ assert(str_contains($draw->invoke($m,['A','700 RPM','','bar',700,'RPM','A']),'cl
 assert(!str_contains($draw->invoke($m,['PC','Büro','','gauge',null,'','PC']),'<svg'));
 $m->props['Mode']='windows';
 $m->props['SSHCharts']='[{"ident":"CPU","style":"gauge"}]';
-$ssh=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+$ssh=sshCards($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
 assert($ssh[0][3]==='gauge' && $ssh[1][3]==='bar');
 $m->props['Mode']='libre';
 $list=json_decode($m->props['SelectedSensors'],true);
@@ -233,7 +233,7 @@ assert(str_contains($m->tile,'class="dial"'));
 assert(str_contains($m->GetConfigurationForm(),'Rechenlast'));
 $m->props['Mode']='linux';
 $m->props['SSHCharts']='[{"ident":"CPU","style":"bar","alias":"SSH-Last"}]';
-$ssh=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+$ssh=sshCards($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
 assert($ssh[0][0]==='SSH-Last' && $ssh[1][0]==='Arbeitsspeicher');
 $m->props['Mode']='libre';
 $entries=json_decode($m->props['SelectedSensors'],true);
@@ -281,7 +281,52 @@ foreach (['windows','linux'] as $mode) {
     $m->props['SSHCharts']='[{"ident":"Disk","alias":"SSD","style":"gauge"},{"ident":"RAM"}]';
     $rows=orderedList($m,'SSHCharts');
     assert(array_column($rows,'ident')===['Disk','RAM','CPU','Uptime']);
-    $cards=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+    $cards=sshCards($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
     assert($cards[0][0]==='SSD' && $cards[0][3]==='gauge' && $cards[0][1]===70);
 }
 echo "Sensor order OK\n";
+
+function sshCards($m,$values) {
+    $metrics=(new ReflectionMethod($m,'decodeProbe'))->invoke($m,json_encode($values));
+    (new ReflectionMethod($m,'acceptSSH'))->invoke($m,$metrics);
+    return json_decode($m->Snapshot(),true)['metrics'];
+}
+$base=['CPU'=>40,'RAM'=>50,'Disk'=>70,'Uptime'=>80];
+foreach (['windows','linux'] as $mode) {
+    $m=new HWMonitor();
+    $m->props['Mode']=$mode;
+    $sensors=[];
+    foreach (range(0,3) as $n) {
+        $sensors[]=["disk.$n.size","Disk $n",'GiB',100+$n];
+        $sensors[]=["disk.$n.model","Model $n",'','Same SSD'];
+    }
+    $sensors[]=['bad','bad','invalid',9];
+    $sensors[]=['temp','Temp','C',-3.2];
+    assert(count(sshCards($m,$base+['Sensors'=>$sensors]))===4);
+    $rows=orderedList($m,'SSHCharts');
+    assert(count($rows)===13 && count(array_unique(array_column($rows,'ident')))===13);
+    assert($rows[12]['reading']==='-3,2 °C');
+    foreach ($rows as &$r) { $r['variable']=false; $r['tile']=false; }
+    unset($r);
+    $rows[4]['variable']=true;
+    $rows[6]['tile']=true;
+    $rows[6]['alias']='SSD 2';
+    $rows[6]['style']='trend';
+    $rows[5]['variable']=true;
+    $m->props['SSHCharts']=json_encode($rows);
+    $m->values=[];
+    $cards=sshCards($m,$base+['Sensors'=>array_reverse($sensors)]);
+    assert(count($cards)===1 && $cards[0][0]==='SSD 2' && $cards[0][3]==='trend');
+    assert($m->values[$rows[4]['ident']]===100.0 && $m->values[$rows[5]['ident']]==='Same SSD');
+    assert(!isset($m->values['CPU']) && !isset($m->values[$rows[6]['ident']]));
+    $cards=sshCards($m,$base);
+    assert($cards[0][1]==='—' && $m->values[$rows[4]['ident']]===100.0);
+}
+foreach (['HWMonitor.ps1','hwmonitor.sh'] as $filename) {
+    $setup=str_replace("\r",'',file_get_contents(__DIR__.'/../docs/setup/'.$filename));
+    $probe=str_replace("\r",'',file_get_contents(__DIR__.'/../HW Monitor/Probe.php'));
+    $marker=$filename==='HWMonitor.ps1'?'PS':'PY';
+    $script=explode("\n".$marker.';',explode("<<<'".$marker."'\n",$probe)[1])[0];
+    assert(strlen($script)>4000 && str_contains($setup,$script));
+}
+echo "SSH sensor selection and setup parity OK\n";
