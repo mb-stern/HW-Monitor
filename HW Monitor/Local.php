@@ -144,6 +144,7 @@ trait HWLocal
             $r=$saved[$id] ?? [];
             $m=$metrics[$id] ?? null;
             $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? $default),'tile'=>(bool)($r['tile'] ?? $default),
+                'style'=>$r['style'] ?? (($m['unit'] ?? '')==='%' ? 'bar' : 'value'),
                 'label'=>$m['name'] ?? $r['label'] ?? $id,
                 'reading'=>$m!==null && $m['value']!==null ? $this->localText($m) : '—'];
         }
@@ -165,6 +166,7 @@ trait HWLocal
         return json_encode(['elements'=>[
             ['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'],
             ['type'=>'NumberSpinner','name'=>'UpdateInterval','caption'=>'Updateintervall (Sek.)','minimum'=>0],
+            $this->periodField(),
             ['type'=>'Label','caption'=>'Lokale Abfrage mit PHP. Variable und Anzeige in der Kachel getrennt wählen. Werte in der Liste gelten beim Öffnen.'],
             ['type'=>'List','name'=>'LocalSensors','caption'=>'Lokale Sensoren','rowCount'=>16,
                 'add'=>false,'delete'=>false,'loadValuesFromConfiguration'=>false,'values'=>$this->localSelection($metrics),
@@ -173,6 +175,7 @@ trait HWLocal
                     ['name'=>'tile','caption'=>'Kachel','width'=>'80px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'label','caption'=>'Messwert','width'=>'auto','save'=>true],
                     ['name'=>'reading','caption'=>'Wert','width'=>'200px','save'=>false],
+                    $this->styleColumn(),
                     ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
                 ]],
             ['type'=>'Label','caption'=>'Abgewählte Variablen behalten ihren letzten Wert. Die Laufzeit bezieht sich auf den Symcon-Dienst.']
@@ -214,7 +217,10 @@ trait HWLocal
                 }
                 $this->SetValue($id,$v);
             }
-            if ($row['tile']) { $cards[]=[$m['name'],$m['unit']==='%' ? $v : $this->localText($m)]; }
+            if ($row['tile']) {
+                $cards[]=[$m['name'],$m['unit']==='%' ? $v : $this->localText($m),'',$row['style'],
+                    is_string($v) ? null : $v,$m['unit'],$id,'local:'.$id,null,null];
+            }
         }
         $error=$missing ? 'Nicht verfügbar: '.implode(', ',array_slice($missing,0,3)) : '';
         if (!$count && !$error) { $error=$cards ? 'Warte auf zweite Messung' : 'Keine Sensoren gewählt'; }

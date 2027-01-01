@@ -4,15 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-* { box-sizing:border-box }
-body { margin:0; color:var(--content-color, #eef6fa); font:var(--font-size,14px) system-ui,sans-serif }
-main { overflow:auto; max-height:100vh; scrollbar-width:thin; font-variant-numeric:tabular-nums }
-main section { min-width:0 }
-main section b { flex-shrink:0; max-width:58%; text-align:right }
-main small { display:block; margin-top:5px }
-@media(max-width:340px) {
-  main > div, main section { padding:10px!important; border-radius:12px!important }
-  main section > div { font-size:13px }
+#hosts {
+  --ink:var(--content-color,currentColor);
+  --accent:var(--accent-color,#148b87);
+  --line:var(--chart-color,var(--accent));
+  --track:color-mix(in srgb,currentColor 13%,transparent);
+  color:var(--ink); font-size:var(--font-size,1em);
+  background:var(--card-color,transparent);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  container-type:inline-size;
+}
+#hosts * {box-sizing:border-box}
+#hosts .summary,#hosts header,#hosts .axis {display:flex;align-items:center;justify-content:space-between;gap:.65em}
+#hosts .summary {margin:0 0 1em;font-size:1.05em;font-weight:700}
+#hosts .summary span {color:var(--accent)}
+#hosts .machines {display:grid;gap:1.3em}
+#hosts section {min-width:0;container-type:inline-size}
+#hosts header {padding:.2em 0 1em;flex-wrap:wrap}
+#hosts .identity {display:flex;align-items:center;gap:.75em;min-width:0;flex:1}
+#hosts .chip {flex:none;width:2.65em;height:2.65em;padding:.55em;border-radius:.85em;color:var(--accent);background:color-mix(in srgb,currentColor 13%, transparent)}
+#hosts .name {font-size:1.16em;font-weight:700;line-height:1.25}
+#hosts .source,#hosts .detail,#hosts .context,#hosts .axis,#hosts time,#hosts .wait {display:block;font-size:.79em;opacity:.72;line-height:1.45}
+#hosts .source,#hosts time {margin-top:.25em}
+#hosts .state {text-align:right;max-width:65%}
+#hosts .status {font-weight:bold;font-size:.82em;color:var(--accent)}
+#hosts .warning {color:var(--error-color,inherit)}
+#hosts .status:before {content:"";display:inline-block;width:.56em;height:.56em;border-radius:50%;background:currentColor;margin-right:.45em;vertical-align:.06em}
+#hosts .readings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:.75em;grid-auto-flow:row}
+#hosts .reading {min-width:0;display:flex;flex-direction:column;padding:1em;border:1px solid var(--track);border-radius:1em;background:color-mix(in srgb,currentColor 3%,transparent)}
+#hosts .label {font-weight:700;line-height:1.35}
+#hosts .context {margin-top:.15em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hosts .display {position:relative;margin:auto 0 0;padding-top:.7em}
+#hosts strong {display:block;font-size:1.55em;line-height:1.2;letter-spacing:-.025em}
+#hosts .rail {height:.52em;border-radius:1em;overflow:hidden;background:var(--track);margin-top:.8em}
+#hosts .rail div {height:100%;border-radius:inherit;background:var(--accent)}
+#hosts .axis {display:flex;margin-top:.45em;font-size:.72em;flex-wrap:wrap;gap:.25em}
+#hosts .detail {margin-top:.65em}
+#hosts .gauge .display {width:min(100%,13em);align-self:center;display:flex;flex-direction:column;align-items:center}
+#hosts .dial {display:block;width:100%;fill:none;stroke:var(--accent);stroke-width:13;stroke-linecap:round}
+#hosts .dial .track {stroke:currentColor;opacity:.14}
+#hosts .gauge strong {position:absolute;bottom:6%;text-align:center;max-width:78%;font-size:1.25em}
+#hosts .gauge .long {position:static;order:1;max-width:100%;font-size:1.05em;margin-top:.25em}
+#hosts .gauge .axis {width:min(100%,18em);align-self:center;margin-top:0}
+#hosts .gauge .detail {text-align:center}
+#hosts .curve {display:block;width:100%;height:4.5em;color:var(--line);margin-top:.4em}
+#hosts .wait {margin-top:.7em}
+#hosts .value strong {font-size:1.32em}
+@container (min-width: 34em) {
+  #hosts .trend {grid-column:span 2}
+  #hosts .value:last-child {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;column-gap:1em}
+  #hosts .value:last-child .display {grid-area:1/2/3/3;padding:0;margin:0;text-align:right}
+  #hosts .value:last-child .detail {grid-column:1/-1}
+}
+@container (min-width: 54em) {
+  #hosts .machines.multiple {grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr))}
+  #hosts .machines.single .readings {grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em}
+  #hosts .machines.single .reading {padding:1.25em}
+  #hosts .machines.single .curve {height:6em}
+}
+@container (max-width: 20em) {
+  #hosts .chip {display:none}
+  #hosts .reading {padding:.8em}
+  #hosts .state {max-width:100%}
 }
 </style>
 </head>
@@ -20,9 +73,11 @@ main small { display:block; margin-top:5px }
 <main id="hosts" aria-live="polite"><!--HOSTS--></main>
 <script>
 function handleMessage(html) {
-    if (typeof html === 'string') {
-        document.getElementById('hosts').innerHTML = html;
-    }
+    if (typeof html !== 'string') return;
+    const root = document.getElementById('hosts');
+    const scroll = document.scrollingElement?.scrollTop || 0;
+    root.innerHTML = html;
+    if (document.scrollingElement) document.scrollingElement.scrollTop = scroll;
 }
 </script>
 </body>

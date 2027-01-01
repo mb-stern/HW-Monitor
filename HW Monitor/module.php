@@ -2,13 +2,14 @@
 
 require_once __DIR__.'/Probe.php';
 require_once __DIR__.'/View.php';
+require_once __DIR__.'/Charts.php';
 
 require_once __DIR__.'/Local.php';
 require_once __DIR__.'/LibreVersion.php';
 
 class HWMonitor extends IPSModuleStrict
 {
-    use HWProbe, HWView, HWLocal, HWLibreVersion;
+    use HWProbe, HWView, HWLocal, HWLibreVersion, HWCharts;
 
     public function Create(): void
     {
@@ -31,7 +32,7 @@ class HWMonitor extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
-        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
+        $this->configureTile();
 
         $this->SendDebug('ApplyChanges', 'Start', 0);
 
@@ -90,6 +91,16 @@ class HWMonitor extends IPSModuleStrict
                     $fields[]=['type'=>'ValidationTextBox','name'=>$name,'caption'=>$caption];
                 }
             }
+            $fields[]=$this->periodField();
+            if ($mode!=='libre') {
+                $fields[]=['type'=>'List','name'=>'SSHCharts','caption'=>'Darstellung in der Kachel',
+                    'rowCount'=>4,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                    'columns'=>[
+                        ['name'=>'label','caption'=>'Sensor','width'=>'auto','save'=>false],
+                        $this->styleColumn(),
+                        ['name'=>'ident','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
+                    ],'values'=>$this->sshRows()];
+            }
             $fields[]=['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'];
         }
         $fields[]=['type'=>'NumberSpinner','name'=>'UpdateInterval','caption'=>'Aktualisierung (s)','minimum'=>0];
@@ -110,6 +121,7 @@ class HWMonitor extends IPSModuleStrict
             $key=$this->normalizeUid($opt['uid']);
             $previous=$rows[$key] ?? [];
             $rows[$key]=[
+                'style'=>($previous['style'] ?? '') ?: (str_contains($opt['reading'],'%') ? 'bar' : 'value'),
                 'active'=>(bool)($previous['active'] ?? false),
                 'pos'=>($previous['pos'] ?? 0)>0 ? $previous['pos'] : $next++
             ] + $opt;
@@ -132,7 +144,7 @@ class HWMonitor extends IPSModuleStrict
             } catch (Throwable $e) { $error=$e->getMessage(); }
             $fields=[
                 ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
-                ['type'=>'ExpansionPanel','caption'=>'Verbindung und Intervall','expanded'=>$error!=='','items'=>$fields],
+                ['type'=>'ExpansionPanel','caption'=>'Verbindung, Intervall und Verlauf','expanded'=>$error!=='','items'=>$fields],
                 ['type'=>'Label','caption'=>$error ?: count($options).' Sensoren · Auswählen und übernehmen, um Variablen und Kachel zu aktualisieren.'],
                 ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
                  'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
@@ -140,7 +152,8 @@ class HWMonitor extends IPSModuleStrict
                     ['name'=>'active','caption'=>'Aktiv','width'=>'72px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'caption','caption'=>'Sensor','width'=>'auto','save'=>true],
                     ['name'=>'reading','caption'=>'Messwert','width'=>'155px','save'=>false],
-                    ['name'=>'type','caption'=>'Typ','width'=>'115px','save'=>true],
+                    $this->styleColumn(),
+                    ['name'=>'type','caption'=>'Typ','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'pos','caption'=>'Position','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'uid','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
                  ],'values'=>$this->libreRows($options)]
@@ -185,7 +198,10 @@ class HWMonitor extends IPSModuleStrict
             $unit=null;
             $number=$this->parseNumberWithUnit($raw,$unit);
             $current=$unit==='%' && $number!==null ? $number : (string)($raw ?? '—');
-            $cards[]=[$label,$current,'Min '.($point['Min'] ?? '—').' · Max '.($point['Max'] ?? '—')];
+            $style=$row['style'] ?: ($unit==='%' ? 'bar' : 'value');
+            $upper=$this->parseNumberWithUnit($point['Max'] ?? null);
+            $cards[]=[$label,$current,'Min '.($point['Min'] ?? '—').' · Max '.($point['Max'] ?? '—'),
+                $style,$number,$unit ?? '',$this->identFor($pos,'Value'),'libre:'.$uid,null,$upper];
             if ($point===null) { continue; }
 
             $ident=$this->identFor($pos,'Value');
@@ -319,6 +335,7 @@ class HWMonitor extends IPSModuleStrict
         $rows = [];
         foreach ($raw as $r) {
             $rows[] = [
+                'style'   => (string)($r['style'] ?? ''),
                 'active'  => (bool)($r['active'] ?? false),
                 'pos'     => (int)($r['pos'] ?? 0),
                 'uid'     => (string)($r['uid'] ?? ''),

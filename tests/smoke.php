@@ -2,7 +2,7 @@
 // Run with php -d zend.assertions=1 -d assert.exception=1 tests/smoke.php
 class IPSModuleStrict {
     public int $InstanceID = 1;
-    public array $props = ['Mode'=>'local','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
+    public array $props = ['Mode'=>'local','ChartMinutes'=>60,'SSHCharts'=>'[]','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
         'SSHKey'=>'','KnownHosts'=>'','SSHPort'=>22, 'SSHUser'=>'hwmonitor'];
     public array $values = [];
     public array $registered=[];
@@ -27,11 +27,11 @@ class IPSModuleStrict {
     public function SendDebug($k,$v,$f){ echo "$k $v\n"; }
 }
 const INSTANCE_VISUALIZATION_TYPE_HTML=1;
-function IPS_GetObjectIDByIdent($ident,$id){return false;}
+function IPS_GetObjectIDByIdent($ident,$id){return $GLOBALS['testIDs'][$ident] ?? false;}
 function IPS_VariableProfileExists($profile){return true;}
 function IPS_GetVariableProfile($profile){return ['ProfileType'=>2];}
 function IPS_GetKernelStartTime(){return time()-3661;}
-function IPS_GetKernelVersion(){return '8.1';}
+function IPS_GetKernelVersion(){return $GLOBALS['kernelVersion'] ?? '8.1';}
 function IPS_GetKernelDirSpace(){return ['Total'=>1000,'Free'=>600,'Available'=>555];}
 function Sys_GetCPUInfo(){return ['CPU_0'=>15,'CPU_1'=>55,'CPU_AVG'=>91];}
 function Sys_GetMemoryInfo(){return ['TOTALPHYSICAL'=>8000,'AVAILPHYSICAL'=>2000];}
@@ -172,3 +172,51 @@ assert(count($m->registered)===1 && reset($m->values)===62.5);
 assert(str_contains($m->tile,'62,5 %') && str_contains($m->tile,'&lt;PC&gt;'));
 assert(!str_contains($m->tile,'Kern'));
 echo "Libre and SDK OK\n";
+
+$cfg=new ReflectionMethod($m,'configureTile');
+$GLOBALS['kernelVersion']='10.0';
+$cfg->invoke($m);
+assert($m->visualization===1);
+define('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN',2);
+foreach (['8.1'=>1,'9.0'=>1,'9.1'=>2,'10.0'=>2] as $version=>$expected) {
+    $GLOBALS['kernelVersion']=$version;
+    $cfg->invoke($m);
+    assert($m->visualization===$expected);
+}
+function AC_GetLoggingStatus($archive,$id){return $id===77;}
+function AC_GetLoggedValues($archive,$id,$from,$to,$limit){
+    return [['TimeStamp'=>$to-60,'Value'=>7],['TimeStamp'=>$to-120,'Value'=>4]];
+}
+$series=new ReflectionMethod($m,'attachTrends');
+$draw=new ReflectionMethod($m,'sensorHTML');
+$point=['CPU',0.0,'','trend',0.0,'%','CPU'];
+$first=$series->invoke($m,[$point],100000)[0];
+assert(str_contains($draw->invoke($m,$first),'zweiten Messwert'));
+$point[1]=$point[4]=55.0;
+$second=$series->invoke($m,[$point],100030)[0];
+assert(count($second[8][0])===2 && str_contains($draw->invoke($m,$second),'<polyline'));
+$next=$series->invoke($m,[$point],105000)[0];
+assert(count($next[8][0])===1);
+$GLOBALS['testIDs']['RAM']=77;
+$point[6]='RAM';
+$history=$series->invoke($m,[$point],105030)[0];
+assert(count($history[8][0])===3);
+assert(str_contains($draw->invoke($m,['RAM',64.0,'','gauge',64,'%','RAM']),'stroke-dasharray="64 100"'));
+assert(str_contains($draw->invoke($m,['A','700 RPM','','bar',700,'RPM','A']),'class="rail"'));
+assert(!str_contains($draw->invoke($m,['PC','Büro','','gauge',null,'','PC']),'<svg'));
+$m->props['Mode']='windows';
+$m->props['SSHCharts']='[{"ident":"CPU","style":"gauge"}]';
+$ssh=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+assert($ssh[0][3]==='gauge' && $ssh[1][3]==='bar');
+$m->props['Mode']='libre';
+$list=json_decode($m->props['SelectedSensors'],true);
+foreach ($list as &$entry) { $entry['style']='gauge'; }
+unset($entry);
+$m->props['SelectedSensors']=json_encode($list);
+assert($m->Update() && str_contains($m->tile,'class="dial"'));
+$m->props['Mode']='local';
+$m->props['LocalSensors']='[{"ident":"CPU","style":"trend","tile":true,"variable":true}]';
+assert($m->Update());
+assert(str_contains($m->tile,'reading trend'));
+assert(str_contains($m->GetVisualizationTile(),'--accent-color'));
+echo "Charts and fullscreen OK\n";
