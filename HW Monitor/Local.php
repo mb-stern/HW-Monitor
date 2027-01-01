@@ -137,7 +137,7 @@ trait HWLocal
         foreach ($rows as $r) {
             if (isset($r['ident'])) { $saved[$r['ident']]=$r; }
         }
-        $ids=array_unique(array_merge(self::DEFAULT_LOCAL,array_keys($metrics),array_keys($saved)));
+        $ids=array_unique(array_merge(array_keys($saved),self::DEFAULT_LOCAL,array_keys($metrics)));
         $list=[];
         foreach ($ids as $id) {
             $default=in_array($id,self::DEFAULT_LOCAL,true);
@@ -171,7 +171,7 @@ trait HWLocal
             $this->periodField(),
             ['type'=>'Label','caption'=>'Lokale Abfrage mit PHP. Variable und Anzeige in der Kachel getrennt wählen. Werte in der Liste gelten beim Öffnen.'],
             ['type'=>'List','name'=>'LocalSensors','caption'=>'Lokale Sensoren','rowCount'=>16,
-                'add'=>false,'delete'=>false,'loadValuesFromConfiguration'=>false,'values'=>$this->localSelection($metrics),
+                'add'=>false,'delete'=>false,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'values'=>$this->localSelection($metrics),
                 'columns'=>[
                     ['name'=>'variable','caption'=>'Variable','width'=>'90px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'tile','caption'=>'Kachel','width'=>'80px','edit'=>['type'=>'CheckBox'],'save'=>true],

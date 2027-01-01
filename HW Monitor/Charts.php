@@ -49,7 +49,10 @@ trait HWCharts
     {
         $saved=array_column(json_decode($this->ReadPropertyString('SSHCharts'),true) ?: [],null,'ident');
         $rows=[];
-        foreach (self::SSH_LABELS as $ident=>$label) {
+        $ids=array_unique(array_merge(array_keys($saved),array_keys(self::SSH_LABELS)));
+        foreach ($ids as $ident) {
+            if (!isset(self::SSH_LABELS[$ident])) { continue; }
+            $label=self::SSH_LABELS[$ident];
             $alias=(string)($saved[$ident]['alias'] ?? '');
             $style=$saved[$ident]['style'] ?? ($ident==='Uptime' ? 'value' : 'bar');
             $rows[]=compact('ident','label','alias','style');

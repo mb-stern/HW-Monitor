@@ -36,6 +36,10 @@ Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine H
 
 Die installierte Libre-Version kommt aus `/data.json`. Wenn das Feld `Version` fehlt, erscheint **Unbekannt**. Beim Start einer konfigurierten Libre-Instanz vergleicht das Modul die Version mit dem [aktuellen stabilen GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Weitere Prüfungen erfolgen bei aktiven Messzyklen nach 24 Stunden, bei Fehlern frühestens nach einer Stunde. Das Ergebnis erscheint in der Instanz und im Konfigurator. GitHub erhält bei der Abfrage keine Sensordaten. Es werden keine Updates installiert.
 
+## Sensoren sortieren · Build 9
+
+In der Rechnerinstanz eine Sensorzeile mit der Maus an die gewünschte Stelle ziehen und **Übernehmen** drücken. Die Reihenfolge gilt für die Liste, die Einzelkachel und beim nächsten Aktualisieren auch für den jeweiligen Rechner in der Gesamtübersicht. Neue Sensoren erscheinen am Ende. Ausgeblendete Werte behalten ihre Position. Variablen-IDs und die Reihenfolge im Objektbaum ändern sich dadurch nicht.
+
 ## Eigene Namen · Build 8
 
 Im Formular jeder Rechnerinstanz steht oben **Eigener Name des Rechners**. Der Name erscheint im Konfigurator, auf der Einzelkachel und in der Gesamtübersicht. Ohne Eingabe gilt der Instanzname aus dem Objektbaum.

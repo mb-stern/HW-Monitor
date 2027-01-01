@@ -248,3 +248,36 @@ $m->props['Mode']='overview';
 $m->InstanceID=4;
 assert($m->Update() && str_contains($m->tile,'Server am Fenster'));
 echo "Names OK\n";
+
+function orderedList($instance,$key) {
+    $form=json_decode($instance->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
+    $list=array_column($form['elements'],null,'name')[$key];
+    assert($list['changeOrder'] && !isset($list['sort']));
+    return $list['values'];
+}
+$m->InstanceID=1;
+$m->props['Mode']='libre';
+$rows=array_reverse(orderedList($m,'SelectedSensors'));
+foreach ($rows as &$r) { $r['active']=true; }
+unset($r);
+$m->props['SelectedSensors']=json_encode($rows);
+$reloaded=orderedList($m,'SelectedSensors');
+assert(array_column($reloaded,'uid')===array_column($rows,'uid'));
+assert(array_column($reloaded,'pos')===array_column($rows,'pos'));
+assert($m->Update());
+$names=array_column(json_decode($m->Snapshot(),true)['metrics'],0);
+foreach ($rows as $i=>$r) { assert(str_contains($r['caption'],$names[$i])); }
+$m->props['Mode']='local';
+$m->props['LocalSensors']='[{"ident":"RAM","alias":"Zuerst","tile":true},{"ident":"CPU","alias":"Danach","tile":true}]';
+assert(array_slice(array_column(orderedList($m,'LocalSensors'),'ident'),0,2)===['RAM','CPU']);
+assert($m->Update());
+assert(array_slice(array_column(json_decode($m->Snapshot(),true)['metrics'],0),0,2)===['Zuerst','Danach']);
+foreach (['windows','linux'] as $mode) {
+    $m->props['Mode']=$mode;
+    $m->props['SSHCharts']='[{"ident":"Disk","alias":"SSD","style":"gauge"},{"ident":"RAM"}]';
+    $rows=orderedList($m,'SSHCharts');
+    assert(array_column($rows,'ident')===['Disk','RAM','CPU','Uptime']);
+    $cards=(new ReflectionMethod($m,'sshMetrics'))->invoke($m,['CPU'=>50,'RAM'=>25,'Disk'=>70,'Uptime'=>10000]);
+    assert($cards[0][0]==='SSD' && $cards[0][3]==='gauge' && $cards[0][1]===70);
+}
+echo "Sensor order OK\n";

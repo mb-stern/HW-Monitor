@@ -94,7 +94,7 @@ class HWMonitor extends IPSModuleStrict
             $fields[]=$this->periodField();
             if ($mode!=='libre') {
                 $fields[]=['type'=>'List','name'=>'SSHCharts','caption'=>'Darstellung in der Kachel',
-                    'rowCount'=>4,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                    'rowCount'=>4,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                     'columns'=>[
                         ['name'=>'label','caption'=>'Sensor','width'=>'auto','save'=>false],
                         $this->aliasColumn(), $this->styleColumn(),
@@ -148,7 +148,7 @@ class HWMonitor extends IPSModuleStrict
                 ['type'=>'ExpansionPanel','caption'=>'Verbindung, Intervall und Verlauf','expanded'=>$error!=='','items'=>$fields],
                 ['type'=>'Label','caption'=>$error ?: count($options).' Sensoren · Auswählen und übernehmen, um Variablen und Kachel zu aktualisieren.'],
                 ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
-                 'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                 'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                  'columns'=>[
                     ['name'=>'active','caption'=>'Aktiv','width'=>'72px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'caption','caption'=>'Sensor','width'=>'auto','save'=>true],
