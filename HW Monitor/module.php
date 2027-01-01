@@ -78,7 +78,7 @@ class HWMonitor extends IPSModuleStrict
         $host = trim($this->ReadPropertyString('IPAddress'));
         if ($mode==='libre' && ($host==='' || $host==='0.0.0.0')) {
             $options=[];
-            foreach (self::MODES as $value=>$caption) { $options[]=compact('value','caption'); }
+            foreach (self::MODES as $value=>$caption) { if (in_array($value,['windows','linux'],true)) { continue; } $options[]=compact('value','caption'); }
             $fields[]=['type'=>'Select','name'=>'Mode','caption'=>'Quelle bei Ersteinrichtung','options'=>$options];
         }
         if ($mode!=='overview') {

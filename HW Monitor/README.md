@@ -1,10 +1,6 @@
 # HW Monitor 3.0
 
-[Lokale Sensoren, SSH und Gesamtübersicht](../README.md) · [Installationsskripte](../docs/setup/README.md)
-
-## SSH für Windows und Linux
-
-Im Konfigurator **Skripte und Installation** aufklappen, das passende Skript am Ziel starten und den Konfigurator aktualisieren. Bei einer bestehenden Kopplung das neue Skript einmal zur Aktualisierung ausführen. In der Rechnerinstanz nach der ersten Messung **SSH-Sensoren** öffnen und Variable und Kachel getrennt auswählen. [Messwerte und Hinweise](../README.md)
+[Lokale Sensoren, Libre und Gesamtübersicht](../README.md)
 
 ## Libre Hardware Monitor einrichten
 
@@ -29,7 +25,7 @@ Beim Start und anschließend im laufenden Betrieb prüft das Modul automatisch d
 
 **Version 3.0 (development)**
 
-* HTML-SDK für die Rechner und die Gesamtübersicht, lokale PHP-Messungen und SSH.
+* HTML-SDK für die Rechner und die Gesamtübersicht, lokale PHP-Messungen und Libre.
 * Quellenspezifische Formulare, parallele Quellen auf demselben Rechner und automatische Libre-Versionsprüfung.
 
 **Version 2.2 (31.01.2026)**

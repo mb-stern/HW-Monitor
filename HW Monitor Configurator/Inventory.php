@@ -15,31 +15,92 @@ trait HWInventory
         }
     }
 
-    private function preparedHosts(): array
+    protected function localAddresses(): array
     {
-        $file = str_replace('\\','/',trim($this->ReadPropertyString('HostFile')));
-        if (!preg_match('~^(?:[a-zA-Z]:/|/(?!/))[a-zA-Z0-9_./-]+$~D',$file) || !@is_file($file)) {
-            return [];
+        $ips=[];
+        if (function_exists('Sys_GetNetworkInfo')) {
+            try {
+                foreach (Sys_GetNetworkInfo() as $adapter) {
+                    $ip=$adapter['IP'] ?? '';
+                    if (is_string($ip) && $this->privateIPv4($ip)) { $ips[]=$ip; }
+                }
+            } catch (Throwable $e) { $this->SendDebug('Netzwerk',$e->getMessage(),0); }
         }
-        $keys = [];
-        $tags = [];
-        foreach (explode("\n",(string)@file_get_contents($file,false,null,0,1048576)) as $line) {
-            $line = trim($line);
-            if (preg_match('/^# HWMonitor ([0-9.]+) (windows|linux) ([a-zA-Z0-9+\/=]+)$/D',$line,$m)) {
-                $tags[$m[1]][$m[3]] = $m[2];
-            } elseif (preg_match('/^([0-9.]+)\s+ssh-ed25519\s+([a-zA-Z0-9+\/=]+)(?:\s|$)/',$line,$m)) {
-                $keys[$m[1]][$m[2]] = true;
-            }
+        $ips[]='127.0.0.1';
+        return array_unique($ips);
+    }
+
+    private function privateIPv4(string $ip): bool
+    {
+        return filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)
+            && preg_match('/^(?:10|192\.168|172\.(?:1[6-9]|2[0-9]|3[01]))\./D',$ip);
+    }
+
+    protected function fetchLibre(string $ip,int $port,float $timeout): string
+    {
+        $context=stream_context_create(['http'=>['timeout'=>$timeout,'follow_location'=>0,'max_redirects'=>0,
+            'header'=>"Accept: application/json\r\nConnection: close\r\n"]]);
+        $body=@file_get_contents("http://".$ip.':'.$port.'/data.json',false,$context,0,4194305);
+        if ($body===false || strlen($body)>4194304 || !preg_match('~^HTTP/\S+ 200 ~',$http_response_header[0] ?? '')) { return ''; }
+        return $body;
+    }
+
+    private function hasSensor(array $node): bool
+    {
+        if (is_string($node['Text'] ?? null) && array_key_exists('Value',$node)
+            && (!empty($node['SensorId']) || (isset($node['Min'],$node['Max']) && empty($node['Children']) && is_numeric($node['Value'])))) {
+            return true;
         }
-        $hosts = [];
-        foreach ($keys as $ip=>$entries) {
-            if (count($entries)!==1 || !filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)) {
+        foreach (is_array($node['Children'] ?? null) ? $node['Children'] : [] as $child) {
+            if (is_array($child) && $this->hasSensor($child)) { return true; }
+        }
+        return false;
+    }
+
+    private function findLibre(array $existing,array $ignored,string &$message): array
+    {
+        $locals=$this->localAddresses();
+        $found=$targets=$failed=$seenLocal=[];
+        foreach (array_keys($existing) as $address) {
+            [$host,$port]=array_pad(explode(':',$address,2),2,'');
+            if ($host==='localhost' || in_array($host,$locals,true)) { $seenLocal[$port]=true; }
+        }
+        foreach ($locals as $ip) { $targets[$ip.':8085']=[$ip,8085,false]; }
+        $input=trim($this->ReadPropertyString('LibreHosts'));
+        foreach (preg_split('/[,;\s]+/',$input,-1,PREG_SPLIT_NO_EMPTY) as $target) {
+            if (!preg_match('/^([0-9.]+)(?::([0-9]{1,5}))?$/D',$target,$parts)
+                || (!$this->privateIPv4($parts[1]) && $parts[1]!=='127.0.0.1')
+                || (int)($parts[2] ?? 8085)<1 || (int)($parts[2] ?? 8085)>65535) {
+                $message='Bitte eine private IPv4-Adresse mit optionalem Port eingeben.';
                 continue;
             }
-            $mode = $tags[$ip][array_key_first($entries)] ?? '';
-            if ($mode !== '') { $hosts[$ip]=$mode; }
+            $port=(int)($parts[2] ?? 8085);
+            $targets[$parts[1].':'.$port]=[$parts[1],$port,true];
         }
-        uksort($hosts,'strnatcmp');
-        return $hosts;
+        $end=microtime(true)+3;
+        foreach ($targets as $key=>[$ip,$port,$manual]) {
+            $local=in_array($ip,$locals,true);
+            if (isset($existing[$key]) || ($local && isset($seenLocal[$port])) || in_array($ip,$ignored,true)) { continue; }
+            $remaining=$end-microtime(true);
+            if ($remaining<=0) { $message='Zeitlimit der Libre-Suche erreicht. Adressen prüfen.'; break; }
+            try {
+                $body=$this->fetchLibre($ip,$port,min($remaining,$local?0.7:1.2));
+                $data=json_decode($body,true,48,JSON_INVALID_UTF8_SUBSTITUTE);
+                $pc=$data['Children'][0] ?? null;
+                if (!is_array($pc) || !$this->hasSensor($pc)) {
+                    if ($manual) { $failed[]=$key; }
+                    continue;
+                }
+                $name=is_string($pc['Text'] ?? null) ? trim($pc['Text']) : '';
+                $version=$data['Version'] ?? '';
+                $found[]=['host'=>$ip,'port'=>$port,'name'=>($name!==''?$name:$ip).' · Libre',
+                    'version'=>is_string($version) && preg_match('/^v?\d+\.\d+\.\d+(?:\.\d+)?$/iD',$version)?$version:''];
+                if ($local) { $seenLocal[$port]=true; }
+            } catch (Throwable $e) {
+                if ($manual) { $failed[]=$key; }
+            }
+        }
+        if ($failed && $message==='') { $message='Keine Libre-Sensordaten von '.implode(', ',$failed); }
+        return $found;
     }
 }
