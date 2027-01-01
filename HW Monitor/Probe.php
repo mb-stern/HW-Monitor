@@ -54,7 +54,6 @@ SH;
             || !preg_match('/^[a-z0-9_][a-z0-9_.-]*$/iD', $user) || $port < 1 || $port > 65535) {
             throw new RuntimeException('Host, Benutzer oder Port prüfen');
         }
-        $this->requireRemoteHost($host);
         foreach ([$key, $known] as $path) {
             if (!preg_match('~^(?:[a-zA-Z]:[\\\\/]|/)[a-zA-Z0-9_.\\\\/-]+$~D', $path)
                 || !is_file($path)) {

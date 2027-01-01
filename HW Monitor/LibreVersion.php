@@ -8,11 +8,11 @@ trait HWLibreVersion
         $this->SetBuffer('InstalledLibre',preg_match('/^v?\d+\.\d+\.\d+(?:\.\d+)?$/iD',$version) ? ltrim($version,'vV') : '');
     }
 
-    private function checkRelease(bool $manual=false): void
+    private function checkRelease(): void
     {
         $cache=json_decode($this->GetBuffer('ReleaseInfo'),true) ?: [];
         $age=time()-($cache['at'] ?? 0);
-        if ($age<($manual ? 60 : 86400)) { return; }
+        if ($age<(!empty($cache['failed']) ? 3600 : 86400)) { return; }
         $cache['at']=time();
         $cache['failed']=true;
         try {
@@ -44,17 +44,5 @@ trait HWLibreVersion
         if (!$v) { return $text.' · GitHub '.$latest; }
         if (version_compare($v,$latest,'<')) { return $text.' → Update '.$latest; }
         return $text.' · aktuell';
-    }
-
-    private function versionFields(): array
-    {
-        if ($this->ReadPropertyString('Mode')!=='libre') { return []; }
-        return [
-            ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
-            ['type'=>'CheckBox','name'=>'CheckLibre','caption'=>'Stabile Libre-Version täglich auf GitHub prüfen'],
-            ['type'=>'Button','caption'=>'Version jetzt prüfen','onClick'=>'IPS_RequestAction($id, "CheckRelease", 0);'],
-            ['type'=>'Button','caption'=>'Libre-Releases auf GitHub','link'=>true,
-                'onClick'=>'echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest";']
-        ];
     }
 }

@@ -1,136 +1,32 @@
 # HW Monitor 3.0
 
-[Lokaler Betrieb, SSH für Windows und Linux, Gesamtübersicht und Fehlerdiagnose](../README.md)
+[Lokale Sensoren, SSH und Gesamtübersicht](../README.md) · [Installationsskripte](../docs/setup/README.md)
 
-[Konfigurator und Installationsskripte](../docs/setup/README.md). Vorhandene Libre-Instanzen erkennt der Konfigurator beim Öffnen automatisch.
+## Libre Hardware Monitor einrichten
 
-Für den Symcon-Server **Dieser Symcon-Server** wählen und unter **Lokale Sensoren** die Spalten **Variable** und **Kachel** einstellen. Für entfernte Libre-Rechner zeigt **Version jetzt prüfen** den Vergleich mit der stabilen GitHub-Version. Die tägliche Prüfung ist optional.
+1. In Libre Hardware Monitor den Webserver aktivieren. Prüfen, ob `http://<Adresse>:8085/data.json` vom Symcon-Server erreichbar ist.
+2. In Symcon eine Instanz **HW Monitor** anlegen. Für Libre unter **Verbindung und Intervall** Adresse und Port eintragen. Übernehmen und das Formular neu öffnen. Auch auf dem Symcon-Rechner selbst kann Libre genutzt werden.
+3. In der Liste die gewünschten Sensoren unter **Aktiv** markieren und übernehmen. Die Spalte **Messwert** enthält eine Momentaufnahme. Bei einer Störung steht die Meldung oberhalb der Liste.
+4. Für die HTML-SDK-Kachel die **Instanz** in der Kachelvisualisierung auswählen. Die Kachel zeigt die angehakten Sensoren mit aktuellem Wert, Minimum und Maximum. Für die gemeinsame Kachel im Konfigurator **Alle Rechner** anlegen.
 
-Die folgende Anleitung beschreibt die weiterhin verfügbare Betriebsart **Libre Hardware Monitor**.
+## Variablen
 
-## Libre Hardware Monitor Modul für IP-Symcon
-Dieses Modul greift die JSON-Daten des **Libre Hardware Monitor** ab und stellt ausgewählte Sensorwerte als Variablen in **IP-Symcon** bereit.
-Die Sensoren werden automatisch ausgelesen und können komfortabel über Checkboxen im Konfigurationsformular ausgewählt werden.
+Jeder ausgewählte Libre-Sensor erhält eine numerische Istwertvariable unter der Instanz. Aktivierte Sensoren werden anhand der Sensor-ID zugeordnet. Bei einer Abwahl stoppt die Aktualisierung. Die Variable bleibt mit ihrem letzten Wert erhalten, damit Archivdaten und Verknüpfungen erhalten bleiben. Bereits vorhandene Variablen für Pfad, Minimum und Maximum werden für aktive Sensoren weiter aktualisiert. Bei neuen Sensoren entstehen diese zusätzlichen Variablen nicht.
 
-Jeder aktivierte Sensor erzeugt **vier Variablen** in IP-Symcon:
-**Pfad**, **Minimum**, **Istwert**, **Maximum**.
+## Versionsprüfung
 
----
+Beim Start und anschließend im laufenden Betrieb prüft das Modul automatisch die stabile GitHub-Version. Der Hinweis erscheint in der Instanz und im Konfigurator. Bei älteren Libre-Versionen kann die installierte Versionsnummer in den Daten fehlen. Die Sensorabfrage funktioniert unabhängig von GitHub.
 
-### Inhaltsverzeichnis
+## PHP
 
-1. [Funktionsumfang](#1-funktionsumfang)
-2. [Voraussetzungen](#2-voraussetzungen)
-3. [Software-Installation](#3-software-installation)
-4. [Einrichten der Instanzen in IP-Symcon](#4-einrichten-der-instanzen-in-ip-symcon)
-5. [Statusvariablen und Profile](#5-statusvariablen-und-profile)
-6. [WebFront](#6-webfront)
-7. [PHP-Befehlsreferenz](#7-php-befehlsreferenz)
-8. [Versionen](#8-versionen)
+`HW_Update(12345);` fragt die Instanz mit der angegebenen ID ab. `HW_LibreVersion(12345);` liefert den gespeicherten Versionshinweis.
 
----
-
-### 1. Funktionsumfang
-
-* Automatische Erkennung aller Sensoren aus dem Libre Hardware Monitor über die JSON-Schnittstelle (`http://<IP>:<Port>/data.json`).
-* Auswahl der gewünschten Sensoren im Konfigurationsformular per Checkbox.
-* Erstellung von vier Variablen pro Sensor:
-  - **UID – Pfad** (String)
-  - **UID – Min** (Float)
-  - **UID – Value** (Float)
-  - **UID – Max** (Float)
-* Automatische Aktualisierung über ein einstellbares Intervall oder manuell über einen Button.
-* Automatische Löschung nicht mehr aktivierter Variablen.
-
----
-
-### 2. Voraussetzungen
-
-- IP-Symcon ab Version 8.1
-- Installierter [Libre Hardware Monitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
-- Netzwerkzugriff auf den HTTP-Port (Standard 8085)
-
----
-
-### 3. Software-Installation
-
-* Über den **Module Store** kann das *Hardware Monitor*-Modul direkt installiert werden.
-* Alternativ über den **Module Control**:
-  ```
-  https://github.com/mb-stern/HW-Monitor
-  ```
-
----
-
-### 4. Einrichten der Instanzen in IP-Symcon
-
-Unter *Instanz hinzufügen* kann das Modul **Hardware Monitor** gefunden werden.
-Weitere Informationen: [IP-Symcon Dokumentation](https://www.symcon.de/service/dokumentation/konzepte/instanzen/#Instanz_hinzufügen)
-
-**Konfigurationsseite:**
-
-| Name | Beschreibung |
-|------|---------------|
-| **IP-Adresse** | Adresse des Rechners, auf dem der Libre Hardware Monitor läuft |
-| **Port** | HTTP-Port (Standard 8085) |
-| **Updateintervall (Sek.)** | Aktualisierungsintervall für die Daten |
-| **Sensoren-Auswahl** | Liste aller Sensoren mit Checkboxen zur Auswahl |
-
-Nach Klick auf **Übernehmen** werden die gewählten Sensoren gespeichert und ihre Variablen automatisch angelegt.
-Ein Button *„Jetzt aktualisieren (ausgewählte Daten)“* kann jederzeit manuell ein Update auslösen.
-
----
-
-### 5. Statusvariablen und Profile
-
-#### Statusvariablen
-
-| Name | Typ | Beschreibung |
-|------|-----|--------------|
-| UID – Pfad | String | Anzeigename oder Hierarchiepfad des Sensors |
-| UID – Min | Float | Minimaler Messwert |
-| UID – Value | Float | Aktueller Messwert |
-| UID – Max | Float | Maximaler Messwert |
-
-Nicht mehr aktivierte Sensoren werden automatisch gelöscht.
-
-#### Profile
-
-| Name | Typ |
-|------|-----|
-| HW.Fan | Float |
-| HW.Clock | Float |
-| HW.Temp | Float |
-| HW.Data | Float |
-| HW.Rate | Float |
-
----
-
-### 6. WebFront
-
-Die ausgewählten Sensorwerte können direkt im WebFront angezeigt oder für Diagramme genutzt werden.
-
----
-
-### 7. PHP-Befehlsreferenz
-
-```php
-boolean HW_Update(integer $InstanzID);
-```
-Aktualisiert alle ausgewählten Sensorwerte.
-Gibt `true` zurück bei erfolgreichem Abruf der JSON-Daten, andernfalls `false`.
-
-**Beispiel:**
-```php
-HW_Update(12345);
-```
-
----
-
-### 8. Versionen
+## Versionen
 
 **Version 3.0 (development)**
-* Lokale Abfrage und SSH für Windows und Linux, HTMLBox pro Rechner und gemeinsame Übersicht.
+
+* HTML-SDK für die Rechner und die Gesamtübersicht, lokale PHP-Messungen und SSH.
+* Quellenspezifische Formulare, parallele Quellen auf demselben Rechner und automatische Libre-Versionsprüfung.
 
 **Version 2.2 (31.01.2026)**
 * Anpassungen zur Storekompatibilität.

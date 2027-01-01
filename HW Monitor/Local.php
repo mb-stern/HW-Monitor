@@ -16,18 +16,6 @@ trait HWLocal
         }
     }
 
-    private function requireRemoteHost(string $host): void
-    {
-        $host=strtolower(rtrim(trim($host," []"),'.'));
-        $self=['localhost','::1','0.0.0.0',strtolower((string)gethostname())];
-        foreach ($this->nativeInfo('Sys_GetNetworkInfo') as $nic) {
-            if (!empty($nic['IP'])) { $self[]=strtolower($nic['IP']); }
-        }
-        if (in_array($host,$self,true) || str_starts_with($host,'127.')) {
-            throw new RuntimeException('Für diesen Rechner „Dieser Symcon-Server“ wählen.');
-        }
-    }
-
     private function localMetrics(bool $sample, ?string $systemRoot=null): array
     {
         $out = [];
@@ -174,9 +162,8 @@ trait HWLocal
     private function localForm(): string
     {
         $metrics=$this->localMetrics(false);
-        $mode=array_values(array_filter($this->modeFields(),static fn($field)=>in_array($field['name'] ?? '',['Mode','IncludeOverview'],true)));
         return json_encode(['elements'=>[
-            ...$mode,
+            ['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'],
             ['type'=>'NumberSpinner','name'=>'UpdateInterval','caption'=>'Updateintervall (Sek.)','minimum'=>0],
             ['type'=>'Label','caption'=>'Lokale Abfrage mit PHP. Variable und Anzeige in der Kachel getrennt wählen. Werte in der Liste gelten beim Öffnen.'],
             ['type'=>'List','name'=>'LocalSensors','caption'=>'Lokale Sensoren','rowCount'=>16,

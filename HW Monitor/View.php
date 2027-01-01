@@ -19,27 +19,25 @@ trait HWView
         $this->RegisterPropertyInteger('SSHPort', 22);
         $this->RegisterPropertyString('SSHKey', '');
         $this->RegisterPropertyString('KnownHosts', '');
-        $this->RegisterVariableString('Dashboard', 'Hardware Monitor', '~HTMLBox', 0);
+        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
     }
 
-    private function modeFields(): array
+    public function GetVisualizationTile(): string
     {
-        $options = [];
-        foreach (self::MODES as $value => $caption) {
-            $options[] = compact('value', 'caption');
+        $body = $this->GetBuffer('TileContent');
+        if ($body === '') { $body = '<p>Warte auf die erste Messung …</p>'; }
+        return str_replace('<!--HOSTS-->', $body, file_get_contents(__DIR__.'/module.html'));
+    }
+
+    private function showTile(array $hosts): void
+    {
+        $html = $this->renderHosts($hosts);
+        $this->SetBuffer('TileContent', $html);
+        $this->UpdateVisualizationValue($html);
+        // Keep existing linked HTMLBoxes from older builds working, without creating new ones.
+        if (@IPS_GetObjectIDByIdent('Dashboard', $this->InstanceID) > 0) {
+            $this->SetValue('Dashboard', $html);
         }
-        return [
-            ['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen (nur Rechner)'],
-            ['type'=>'ValidationTextBox','name'=>'DeviceMAC','caption'=>'MAC für Wiedererkennung (optional)'],
-            ['type'=>'Select','name'=>'Mode','caption'=>'Betriebsart','options'=>$options],
-            ['type'=>'Label','caption'=>'Für SSH den Host unten bei IP-Adresse eintragen. Lokal und Übersicht benötigen keine Verbindungsdaten.'],
-            ['type'=>'ExpansionPanel','caption'=>'SSH-Zugang','items'=>[
-                ['type'=>'ValidationTextBox','name'=>'SSHUser','caption'=>'Benutzer'],
-                ['type'=>'NumberSpinner','name'=>'SSHPort','caption'=>'SSH-Port','minimum'=>1,'maximum'=>65535],
-                ['type'=>'ValidationTextBox','name'=>'SSHKey','caption'=>'Privater Schlüssel (Dateipfad)'],
-                ['type'=>'ValidationTextBox','name'=>'KnownHosts','caption'=>'known_hosts (Dateipfad)']
-            ]]
-        ];
     }
 
     public function Snapshot(): string
@@ -51,7 +49,7 @@ trait HWView
     {
         $snap = ['at'=>time(), 'error'=>$error, 'metrics'=>$metrics];
         $this->SetBuffer('Snapshot', json_encode($snap, JSON_INVALID_UTF8_SUBSTITUTE));
-        $this->SetValue('Dashboard', $this->renderHosts([$this->InstanceID => $snap]));
+        $this->showTile([$this->InstanceID => $snap]);
         return $error === '';
     }
 
@@ -69,7 +67,7 @@ trait HWView
                     $hosts[$id] = [];
                 }
             }
-            $this->SetValue('Dashboard', $this->renderHosts($hosts));
+            $this->showTile($hosts);
             return true;
         }
         if ($mode==='local') { return $this->updateLocal(); }

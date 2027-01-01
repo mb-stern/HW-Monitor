@@ -5,11 +5,19 @@ class IPSModuleStrict {
     public array $props = ['Mode'=>'local','LocalSensors'=>'[]','CheckLibre'=>false, 'IPAddress'=>'0.0.0.0','Port'=>8085,'SelectedSensors'=>'[]',
         'SSHKey'=>'','KnownHosts'=>'','SSHPort'=>22, 'SSHUser'=>'hwmonitor'];
     public array $values = [];
+    public array $registered=[];
+    public string $tile='';
+    public function UpdateVisualizationValue($html){$this->tile=$html;}
+    public function SetVisualizationType($type){$this->visualization=$type;}
+    public int $visualization=0;
+    public function RegisterPropertyBoolean(...$a){}
+    public function RegisterPropertyString(...$a){}
+    public function RegisterPropertyInteger(...$a){}
     public array $buffers = [];
     public function GetBuffer($k){return $this->buffers[$k] ?? '';}
     public function SetBuffer($k,$v){$this->buffers[$k]=$v;}
     public function RegisterVariableInteger(...$a){}
-    public function RegisterVariableFloat(...$a){}
+    public function RegisterVariableFloat(...$a){$this->registered[$a[0]]=$a[1];}
     public function RegisterVariableString(...$a){}
     public function RegisterVariableBoolean(...$a){}
     public function ReadPropertyBoolean($n){return $this->props[$n];}
@@ -18,6 +26,10 @@ class IPSModuleStrict {
     public function SetValue($k,$v){ $this->values[$k]=$v; }
     public function SendDebug($k,$v,$f){ echo "$k $v\n"; }
 }
+const INSTANCE_VISUALIZATION_TYPE_HTML=1;
+function IPS_GetObjectIDByIdent($ident,$id){return false;}
+function IPS_VariableProfileExists($profile){return true;}
+function IPS_GetVariableProfile($profile){return ['ProfileType'=>2];}
 function IPS_GetKernelStartTime(){return time()-3661;}
 function IPS_GetKernelVersion(){return '8.1';}
 function IPS_GetKernelDirSpace(){return ['Total'=>1000,'Free'=>600,'Available'=>555];}
@@ -43,7 +55,9 @@ function HW_Snapshot($id){
 require __DIR__.'/../HW Monitor/module.php';
 $m = new HWMonitor();
 $form = json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
-assert(count(array_column($form['elements'],null,'name')['Mode']['options'])===5);
+(new ReflectionMethod($m,'initView'))->invoke($m);
+assert($m->visualization===1);
+assert(!isset(array_column($form['elements'],null,'name')['Mode']));
 $list=array_column($form['elements'],null,'name')['LocalSensors']['values'];
 assert(count($list)>25);
 assert($m->Update());
@@ -67,11 +81,12 @@ unset($item);
 $m->props['LocalSensors']=json_encode($list);
 assert($m->Update());
 assert($m->values['Core0']===15.0 && !isset($m->values['BatteryLevel']));
-assert(str_contains($m->values['Dashboard'],'Akku') && !str_contains($m->values['Dashboard'],'Symcon-Laufzeit'));
+assert(str_contains($m->tile,'Akku') && !str_contains($m->tile,'Symcon-Laufzeit'));
 $m->props['Mode']='libre';
-$m->buffers['LastLibreInfo']=(string)time();
+$m->buffers['LibreLoaded']=(string)time();
+$m->buffers['ReleaseInfo']=json_encode(['latest'=>'0.9.6','at'=>time()]);
 assert(!$m->Update());
-assert(str_contains($m->values['Dashboard'],'Sensoren auswählen'));
+assert(str_contains($m->tile,'Sensoren auswählen'));
 $m->buffers['ReleaseInfo']=json_encode(['latest'=>'0.9.6','at'=>time()]);
 $remember=new ReflectionMethod($m,'rememberLibre');
 $remember->invoke($m,['Version'=>'0.9.5']);
@@ -83,24 +98,19 @@ assert(str_contains($m->LibreVersion(),'Unbekannt'));
 $m->props['Mode']='overview';
 $m->InstanceID=4;
 assert($m->Update());
-$html=$m->values['Dashboard'];
+$html=$m->tile;
 assert(str_contains($html,'2 / 3 OK') && str_contains($html,'&lt;NAS&gt;') && str_contains($html,'veraltet'));
 if (isset($argv[1])) file_put_contents($argv[1], '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:5%;background:#0b1320;color:white;font:14px system-ui"><p>HW Monitor 3.0 · Beispieldaten</p>'.$html);
 $cmd=new ReflectionMethod($m,'probeCommand');
-foreach (['127.0.0.1','localhost','10.0.1.7'] as $self) {
-    $m->props['IPAddress']=$self;
-    try { $cmd->invoke($m,'windows'); throw new Exception('Local SSH accepted'); }
-    catch (RuntimeException $e) { assert(str_contains($e->getMessage(),'Symcon-Server')); }
-}
 $m->props['IPAddress']='-oProxyCommand=bad';
 try { $cmd->invoke($m,'linux'); throw new Exception('Invalid host accepted'); } catch (RuntimeException $e) {}
-$m->props['IPAddress']='nas.home';
+$m->props['IPAddress']='10.0.1.7';
 $m->props['SSHKey']=$m->props['KnownHosts']=__FILE__;
 if (!str_contains(__FILE__,' ')) {
     foreach (['linux','windows'] as $mode) {
         $args=$cmd->invoke($m,$mode);
         assert(in_array('StrictHostKeyChecking=yes',$args,true));
-        assert(in_array('hwmonitor@nas.home',$args,true));
+        assert(in_array('hwmonitor@10.0.1.7',$args,true));
         assert(str_contains(end($args),$mode==='windows' ? '-EncodedCommand' : '/bin/sh'));
     }
 }
@@ -108,4 +118,57 @@ echo "Smoke OK\n";
 
 $GLOBALS['excluded']=2;
 assert($m->Update());
-assert(str_contains($m->values['Dashboard'],'1 / 2 OK') && !str_contains($m->values['Dashboard'],'NAS'));
+assert(str_contains($m->tile,'1 / 2 OK') && !str_contains($m->tile,'NAS'));
+
+assert(str_contains($m->GetVisualizationTile(),'function handleMessage('));
+assert(str_contains($m->GetVisualizationTile(),$m->tile));
+assert(!isset($m->values['Dashboard']));
+
+// Stub only the transports in this CLI process. Exercise the real form and measurement paths.
+class FixtureHTTP {
+    public $context;
+    private string $data='';
+    private int $at=0;
+    public static int $checks=0;
+    public function stream_open($path,$mode,$options,&$opened_path) {
+        if (str_starts_with($path,'https://api.github.com/')) {
+            self::$checks++;
+            $this->data='{"tag_name":"v0.9.6"}';
+            return true;
+        }
+        if ($path!=='http://10.0.1.7:8085/data.json') {return false;}
+        $this->data=json_encode(['Text'=>'Sensor','Version'=>'0.9.5','Children'=>[
+            ['Text'=>'Test <PC>','Children'=>[
+                ['SensorId'=>'/cpu/load/0','Text'=>'Last','Value'=>'62,5 %','Min'=>'10 %','Max'=>'79 %','Type'=>'Load'],
+                ['SensorId'=>'/cpu/temp/1','Text'=>'Kern','Value'=>'48 °C','Type'=>'Temperature']
+            ]]
+        ]]);
+        return true;
+    }
+    public function stream_read($count){$data=substr($this->data,$this->at,$count);$this->at+=strlen($data);return $data;}
+    public function stream_eof(){return $this->at>=strlen($this->data);}
+    public function stream_stat(){return [];}
+}
+foreach (['http','https'] as $scheme) {
+    if (in_array($scheme,stream_get_wrappers(),true)) { stream_wrapper_unregister($scheme); }
+    stream_wrapper_register($scheme,FixtureHTTP::class);
+}
+$m=new HWMonitor();
+$m->props['Mode']='libre';
+$m->props['IPAddress']='10.0.1.7';
+assert(!$m->Update());
+$form=json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
+$fields=array_column($form['elements'],null,'name');
+$list=$fields['SelectedSensors']['values'];
+assert(count($list)===2 && !isset($fields['Mode']));
+assert(!str_contains(json_encode($form),'SSH') && !str_contains(json_encode($form),'CheckLibre'));
+assert(str_contains($m->LibreVersion(),'Update 0.9.6'));
+foreach ($list as &$entry) { $entry['active']=$entry['type']==='Load'; }
+unset($entry);
+$m->props['SelectedSensors']=json_encode($list);
+assert($m->Update());
+assert(FixtureHTTP::$checks===1);
+assert(count($m->registered)===1 && reset($m->values)===62.5);
+assert(str_contains($m->tile,'62,5 %') && str_contains($m->tile,'&lt;PC&gt;'));
+assert(!str_contains($m->tile,'Kern'));
+echo "Libre and SDK OK\n";

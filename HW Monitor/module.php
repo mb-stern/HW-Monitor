@@ -15,7 +15,7 @@ class HWMonitor extends IPSModuleStrict
         parent::Create();
         $this->initView();
         $this->RegisterPropertyString('LocalSensors','[]');
-        $this->RegisterPropertyBoolean('CheckLibre',false);
+        $this->RegisterPropertyBoolean('CheckLibre',false); // legacy setting, superseded by automatic checks
 
         // Eigenschaften
         $this->RegisterPropertyString('IPAddress', '0.0.0.0');
@@ -31,6 +31,7 @@ class HWMonitor extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
+        $this->SetVisualizationType(INSTANCE_VISUALIZATION_TYPE_HTML);
 
         $this->SendDebug('ApplyChanges', 'Start', 0);
 
@@ -40,6 +41,7 @@ class HWMonitor extends IPSModuleStrict
 
         $this->SetBuffer('Snapshot', '');
         $this->SetBuffer('InstalledLibre','');
+        $this->SetBuffer('LibreLoaded','');
         if ($this->ReadPropertyString('Mode') !== 'libre') {
             $this->Update();
             return;
@@ -58,12 +60,6 @@ class HWMonitor extends IPSModuleStrict
     public function RequestAction(string $Ident, mixed $Value): void
     {
         switch ($Ident) {
-            case 'CheckRelease':
-                if ($this->ReadPropertyString('Mode')==='libre') {
-                    $this->checkRelease(true);
-                    $this->ReloadForm();
-                }
-                return;
             case 'DoUpdate':       // Timer
             case 'ManualUpdate':   // Button
                 $this->SendDebug('RequestAction', $Ident . ' -> Update()', 0);
@@ -75,329 +71,155 @@ class HWMonitor extends IPSModuleStrict
         }
     }
 
-    // ------------------------ Formular ------------------------
+    private function connectionFields(string $mode): array
+    {
+        $fields = [];
+        $host = trim($this->ReadPropertyString('IPAddress'));
+        if ($mode==='libre' && ($host==='' || $host==='0.0.0.0')) {
+            $options=[];
+            foreach (self::MODES as $value=>$caption) { $options[]=compact('value','caption'); }
+            $fields[]=['type'=>'Select','name'=>'Mode','caption'=>'Quelle bei Ersteinrichtung','options'=>$options];
+        }
+        if ($mode!=='overview') {
+            $fields[]=['type'=>'ValidationTextBox','name'=>'IPAddress','caption'=>'IP-Adresse oder Hostname'];
+            if ($mode==='libre') {
+                $fields[]=['type'=>'NumberSpinner','name'=>'Port','caption'=>'HTTP-Port','minimum'=>1,'maximum'=>65535];
+            } else {
+                $fields[]=['type'=>'NumberSpinner','name'=>'SSHPort','caption'=>'SSH-Port','minimum'=>1,'maximum'=>65535];
+                foreach (['SSHUser'=>'Benutzer','SSHKey'=>'Privater Schlüssel','KnownHosts'=>'known_hosts'] as $name=>$caption) {
+                    $fields[]=['type'=>'ValidationTextBox','name'=>$name,'caption'=>$caption];
+                }
+            }
+            $fields[]=['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'];
+        }
+        $fields[]=['type'=>'NumberSpinner','name'=>'UpdateInterval','caption'=>'Aktualisierung (s)','minimum'=>0];
+        return $fields;
+    }
+
+    private function libreRows(array $options): array
+    {
+        $rows=[];
+        $next=1;
+        foreach ($this->loadSelectedRows() as $row) {
+            if ($row['uid']==='') { continue; }
+            $next=max($next,$row['pos']+1);
+            $row['reading']='Nicht verfügbar';
+            $rows[$this->normalizeUid($row['uid'])]=$row;
+        }
+        foreach ($options as $opt) {
+            $key=$this->normalizeUid($opt['uid']);
+            $previous=$rows[$key] ?? [];
+            $rows[$key]=[
+                'active'=>(bool)($previous['active'] ?? false),
+                'pos'=>($previous['pos'] ?? 0)>0 ? $previous['pos'] : $next++
+            ] + $opt;
+        }
+        return array_values($rows);
+    }
+
     public function GetConfigurationForm(): string
     {
-        if ($this->ReadPropertyString('Mode')==='local') { return $this->localForm(); }
-        $error = '';
-        $options = [];
-
-        $ip   = $this->ReadPropertyString('IPAddress');
-        $port = $this->ReadPropertyInteger('Port');
-
-        // Überschrift/Label oben: URL oder Hinweis
-        $urlCaption = ($ip !== '' && $ip !== '0.0.0.0')
-            ? "Quelle: http://{$ip}:{$port}"
-            : "Quelle: (Bitte IP-Adresse konfigurieren)";
-
-        try {
-            if ($this->ReadPropertyString('Mode') !== 'libre') {
-                $urlCaption = 'Sensorliste und HTTP-Port gelten nur für Libre Hardware Monitor.';
-            } elseif ($ip !== '' && $ip !== '0.0.0.0') {
-                $data    = $this->getData();              // live abrufen
-                $options = $this->buildOptions($data);    // nur echte Sensor-Blätter
-            } else {
-                $error = 'Bitte IP-Adresse konfigurieren.';
-            }
-        } catch (Exception $e) {
-            $error = 'Scan: ' . $e->getMessage();
-        }
-
-        // Bisherige Auswahl mergen
-        $saved = json_decode($this->ReadPropertyString('SelectedSensors'), true) ?: [];
-        $byUID = [];
-        foreach ($saved as $r) {
-            if (!empty($r['uid'])) {
-                $byUID[$r['uid']] = $r;
-            }
-        }
-
-        $values = $options ? [] : $saved;
-        $posSuggest = 1;
-        foreach ($options as $opt) {
-            $prev = $byUID[$opt['uid']] ?? null;
-            $values[] = [
-                'active'  => (bool)($prev['active'] ?? false),
-                'pos'     => isset($prev['pos']) && (int)$prev['pos'] > 0 ? (int)$prev['pos'] : $posSuggest++,
-                'caption' => $opt['caption'],   // „Pfad“ in der Tabelle
-                'type'    => $opt['type'],
-                'uid'     => $opt['uid'],
-                'icon'    => $opt['icon'] ?? ''
+        $mode=$this->ReadPropertyString('Mode');
+        if ($mode==='local') { return $this->localForm(); }
+        $fields=$this->connectionFields($mode);
+        $actions=[];
+        if ($mode==='libre') {
+            $options=[];
+            $error='';
+            try {
+                $options=$this->buildOptions($this->getData());
+                if (!$options) { $error='Libre meldet keine Sensoren. Webserver und Datenquelle prüfen.'; }
+            } catch (Throwable $e) { $error=$e->getMessage(); }
+            $fields=[
+                ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
+                ['type'=>'ExpansionPanel','caption'=>'Verbindung und Intervall','expanded'=>$error!=='','items'=>$fields],
+                ['type'=>'Label','caption'=>$error ?: count($options).' Sensoren · Auswählen und übernehmen, um Variablen und Kachel zu aktualisieren.'],
+                ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
+                 'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                 'columns'=>[
+                    ['name'=>'active','caption'=>'Aktiv','width'=>'72px','edit'=>['type'=>'CheckBox'],'save'=>true],
+                    ['name'=>'caption','caption'=>'Sensor','width'=>'auto','save'=>true],
+                    ['name'=>'reading','caption'=>'Messwert','width'=>'155px','save'=>false],
+                    ['name'=>'type','caption'=>'Typ','width'=>'115px','save'=>true],
+                    ['name'=>'pos','caption'=>'Position','width'=>'1px','visible'=>false,'save'=>true],
+                    ['name'=>'uid','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
+                 ],'values'=>$this->libreRows($options)]
             ];
-        }
-
-        $form = [
-            'elements' => [
-                ...$this->modeFields(),
-                ...$this->versionFields(),
-                ['type' => 'Label', 'caption' => $urlCaption],
-
-                ['type' => 'ValidationTextBox', 'name' => 'IPAddress', 'caption' => 'IP-Adresse oder Hostname'],
-                ['type' => 'NumberSpinner',     'name' => 'Port',      'caption' => 'Libre HTTP-Port', 'minimum' => 1, 'maximum' => 65535],
-                ['type' => 'NumberSpinner',     'name' => 'UpdateInterval', 'caption' => 'Updateintervall (Sek.)', 'minimum' => 0, 'suffix' => 's'],
-
-                [
-                    'type'     => 'List',
-                    'name'     => 'SelectedSensors',   // muss exakt der Property entsprechen
-                    'caption'  => 'Sensoren',
-                    'rowCount' => 16,
-                    'add'      => false,
-                    'delete'   => false,
-                    'sort'     => ['column' => 'pos', 'direction' => 'ascending'],
-                    'columns'  => [
-                        [
-                            'caption' => 'Aktiv',
-                            'name'    => 'active',
-                            'width'   => '70px',
-                            'align'   => 'center',
-                            'edit'    => ['type' => 'CheckBox']
-                        ],
-                        [
-                            'caption' => 'Pos.',
-                            'name'    => 'pos',
-                            'width'   => '70px',
-                            'align'   => 'center',
-                            'edit'    => ['type' => 'NumberSpinner', 'minimum' => 1, 'maximum' => 9999]
-                        ],
-                        // Spaltenüberschrift „Pfad“ (anstatt „Name“)
-                        [
-                            'caption' => 'Pfad',
-                            'name'    => 'caption',
-                            'width'   => 'auto',
-                            'save'    => true,
-                            'edit'    => ['type' => 'ValidationTextBox', 'enabled' => false]
-                        ],
-                        [
-                            'caption' => 'Type',
-                            'name'    => 'type',
-                            'width'   => '120px',
-                            'save'    => true,
-                            'edit'    => ['type' => 'ValidationTextBox', 'enabled' => false]
-                        ],
-                        [
-                            'caption' => 'UID',
-                            'name'    => 'uid',
-                            'width'   => '420px',
-                            'save'    => true,
-                            'edit'    => ['type' => 'ValidationTextBox', 'enabled' => false]
-                        ],
-                    ],
-                    'values'   => $values
-                ],
-
-                ['type' => 'Label', 'caption' => ($error ?: 'Bereit.')]
-            ],
-            'actions' => [
-                [
-                    'type'    => 'Button',
-                    'caption' => 'Jetzt aktualisieren',
-                    'onClick' => 'IPS_RequestAction($id, "ManualUpdate", 0);'
-                ],
-                ['type' => 'Label',  'caption' => 'Sag danke und unterstütze den Modulentwickler:'],
-                [
-                    'type'  => 'RowLayout',
-                    'items' => [
-                        [
-                            'type'   => 'Image',
-                            'onClick'=> "echo 'https://paypal.me/mbstern';",
-                             "image"=> "data:image/jpeg;base64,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"
-                        ],
-                        ['type' => 'Label', 'caption' => '']
-                    ]
-                ] 
-            ],          
-        ];
-
-        return json_encode($form);
-    }
-
-    // ------------------------ Update ------------------------
-    public function Update(): bool
-{
-    $mode = $this->ReadPropertyString('Mode');
-    if ($mode !== 'libre') {
-        return $this->updateSystem($mode);
-    }
-    if ($this->ReadPropertyBoolean('CheckLibre')) { $this->checkRelease(); }
-    // --- Auswahl laden & debuggen
-    $raw = $this->ReadPropertyString('SelectedSensors');
-    $this->SendDebug('SelectedSensors.raw', $raw === '' ? '(empty)' : $raw, 0);
-
-    $rows = json_decode($raw, true);
-    if (!is_array($rows)) { $rows = []; }
-
-    // aktive Zeilen herausfiltern
-    $activeRows = [];
-    foreach ($rows as $r) {
-        $uid = (string)($r['uid'] ?? '');
-        $pos = (int)($r['pos'] ?? 0);
-        $activeFlag = $r['active'] ?? false;
-        $active = ($activeFlag === true) || ($activeFlag === 1) || ($activeFlag === '1');
-
-        if ($active && $uid !== '') {
-            if ($pos <= 0) { $pos = 0; } // wird unten automatisch vergeben
-            $activeRows[] = [
-                'uid'     => $uid,
-                'pos'     => $pos,
-                'caption' => (string)($r['caption'] ?? ''),
-                'type'    => (string)($r['type'] ?? '')
-            ];
-        }
-    }
-    $this->SendDebug('Update.ActiveRows', 'count=' . count($activeRows), 0);
-
-    if (empty($activeRows)) {
-        // An unconfigured instance is idle. No measurement, cleanup or archive deletion.
-        if ($this->GetBuffer('InstalledLibre')==='' && time()-(int)$this->GetBuffer('LastLibreInfo')>=3600) {
-            $this->SetBuffer('LastLibreInfo',(string)time());
-            try { $this->getData(); } catch (Throwable $e) { $this->SendDebug('Libre',$e->getMessage(),0); }
-        }
-        return $this->publish([], 'Sensoren auswählen');
-    }
-
-    // Auto-Positionen für pos==0
-    $nextPos = 1;
-    $usedPos = [];
-    foreach ($activeRows as &$r) {
-        $p = (int)$r['pos'];
-        if ($p <= 0) {
-            while (isset($usedPos[$nextPos])) { $nextPos++; }
-            $r['pos'] = $nextPos;
-            $this->SendDebug('AutoPos', $r['uid'] . ' -> pos=' . $nextPos, 0);
-            $usedPos[$nextPos] = true;
-            $nextPos++;
         } else {
-            $usedPos[$p] = true;
+            $actions[]=['type'=>'Button','caption'=>'Jetzt aktualisieren','onClick'=>'IPS_RequestAction($id, "ManualUpdate", 0);'];
         }
-    }
-    unset($r);
-
-    // Daten holen
-    try {
-        $data = $this->getData();
-    } catch (Exception $e) {
-        $this->publish([], $e instanceof RuntimeException ? $e->getMessage() : 'Libre nicht erreichbar');
-        $this->SendDebug('Update.Error', $e->getMessage(), 0);
-        $this->LogMessage($e->getMessage(), KL_ERROR);
-        return false;
+        return json_encode(['elements'=>$fields,'actions'=>$actions],JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
-    // Sensor-Payloads sammeln (sowohl kodiert als auch normalisiert indexieren)
-    $points = [];
-    $this->collectSensors($data, [], $points);
-    $this->SendDebug('Update.Sensors', 'im JSON: ' . count($points), 0);
-
-    // existierende Idents der Instanz
-    $existingIDs = IPS_GetChildrenIDs($this->InstanceID);
-    $existingIdents = [];
-    foreach ($existingIDs as $vid) {
-        $obj = IPS_GetObject($vid);
-        $ident = $obj['ObjectIdent'] ?? '';
-        if ($ident !== '') { $existingIdents[$ident] = true; }
-    }
-
-    $seen = [];
-
-    $cards = [];
-    // Für jede aktive Zeile die Vierergruppe anlegen/aktualisieren
-    foreach ($activeRows as $r) {
-        $uidSel  = $r['uid'];
-        $pos     = (int)$r['pos'];
-        $caption = (string)$r['caption'];
-        $typeSel = (string)$r['type'];
-
-        // Payload finden (direkt oder normalisiert)
-        $payload = $points[$uidSel] ?? $points[$this->normalizeUid($uidSel)] ?? null;
-
-        $v = (string)($payload['Value'] ?? '—');
-        if (preg_match('/^([0-9]+(?:[.,][0-9]+)?)\s*%$/', trim($v), $m)) {
-            $v = (float)str_replace(',', '.', $m[1]);
+    public function Update(): bool
+    {
+        $mode=$this->ReadPropertyString('Mode');
+        if ($mode!=='libre') { return $this->updateSystem($mode); }
+        $this->checkRelease();
+        $selected=array_filter($this->loadSelectedRows(),static fn($row)=>$row['active'] && $row['uid']!=='');
+        if (!$selected && time()-(int)$this->GetBuffer('LibreLoaded')<3600) {
+            return $this->publish([], 'Sensoren auswählen');
         }
-        $cards[] = [$caption ?: ($payload['Text'] ?? $uidSel), $v,
-            'Min '.($payload['Min'] ?? '—').' · Max '.($payload['Max'] ?? '—')];
-        if ($payload === null) {
-            // Platzhalter-Payload, falls Quelle nicht (mehr) existiert
-            $payload = [
-                'Text'  => $caption,
-                'Type'  => $typeSel,
-                'Min'   => null,
-                'Value' => null,
-                'Max'   => null
-            ];
-            $this->SendDebug('Update.Warn', 'UID nicht im JSON gefunden: ' . $uidSel, 0);
+        try {
+            $data=$this->getData();
+        } catch (Throwable $e) {
+            $this->SendDebug('Libre',$e->getMessage(),0);
+            return $this->publish([],$e->getMessage());
         }
+        if (!$selected) { return $this->publish([], 'Sensoren auswählen'); }
+        $points=[];
+        $this->collectSensors($data,[],$points);
+        $cards=[];
+        $used=[];
+        $next=1;
+        foreach ($selected as $row) { $next=max($next,$row['pos']+1); }
+        foreach ($selected as $row) {
+            $pos=$row['pos'];
+            if ($pos<=0 || isset($used[$pos])) { $pos=$next++; }
+            $used[$pos]=true;
+            $uid=$this->normalizeUid($row['uid']);
+            $point=$points[$uid] ?? null;
+            $label=trim(preg_replace('/\s*\[[^\]]*\]\s*$/u','',$row['caption'])) ?: ($point['Text'] ?? $uid);
+            $label=preg_replace('/^Sensor\s*›\s*/u','',$label);
+            $raw=$point['Value'] ?? null;
+            $unit=null;
+            $number=$this->parseNumberWithUnit($raw,$unit);
+            $current=$unit==='%' && $number!==null ? $number : (string)($raw ?? '—');
+            $cards[]=[$label,$current,'Min '.($point['Min'] ?? '—').' · Max '.($point['Max'] ?? '—')];
+            if ($point===null) { continue; }
 
-        // Profil & Position
-        $type    = (string)($payload['Type'] ?? $typeSel);
-        $profile = $this->getVariableProfileByType($type);
-        $basePos = $pos * 10;
-
-        // Für die ANZEIGENAMEN: UID (normalisiert, damit %7B...%7D lesbar wird)
-        $uidName = $this->normalizeUid($uidSel);
-
-        // ---------- 1) String: Pfad (Ident bleibt _Text) ----------
-        $idText = $this->identFor($pos, 'Text');
-        $vText  = @IPS_GetObjectIDByIdent($idText, $this->InstanceID);
-        if ($vText === false) {
-            // IPSModuleStrict: RegisterVariable* gibt bool zurück -> danach ID holen!
-            $this->RegisterVariableString($idText, "{$uidName} - Pfad", '', $basePos + 0);
-            $vText = $this->GetIDForIdent($idText);
-        }
-
-        // Wert für die Pfad-Variable: dein bisheriger Pfad ohne [Typ]
-        $pathVal   = $caption !== '' ? $caption : (string)($payload['Text'] ?? '');
-        $pathClean = trim(preg_replace('/\s*\[[^\]]*\]\s*$/', '', $pathVal));
-
-        if ((string)GetValue($vText) !== $pathClean) {
-            // IPSModuleStrict: Statusvariablen sind ReadOnly -> über $this->SetValue(Ident,...)
-            $this->SetValue($idText, $pathClean);
-        }
-        $seen[$idText] = true;
-
-        // ---------- 2–4) Float: Min / Value / Max ----------
-        foreach ([['Min',1], ['Value',2], ['Max',3]] as [$field, $offset]) {
-            $ident = $this->identFor($pos, $field);
-            $vid   = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
-
-            if ($vid === false) {
-                // IPSModuleStrict: RegisterVariable* gibt bool zurück -> danach ID holen!
-                $this->RegisterVariableFloat($ident, "{$uidName} - {$field}", $profile, $basePos + $offset);
-                $vid = $this->GetIDForIdent($ident);
+            $ident=$this->identFor($pos,'Value');
+            if (!@IPS_GetObjectIDByIdent($ident,$this->InstanceID)) {
+                $profile=$this->getVariableProfileByType($point['Type'] ?: $row['type']);
+                $this->RegisterVariableFloat($ident,$label,$profile,$pos*10+2);
             }
-
-            $u = null;
-            $num = $this->parseNumberWithUnit($payload[$field] ?? null, $u);
-            if ($num !== null && (float)GetValue($vid) !== (float)$num) {
-                // IPSModuleStrict: setzen über $this->SetValue(Ident,...)
-                $this->SetValue($ident, (float)$num);
+            if ($number!==null) { $this->SetValue($ident,$number); }
+            // Keep old IDs and links from previous releases, without creating additional variables.
+            foreach (['Text','Min','Max'] as $field) {
+                $old=$this->identFor($pos,$field);
+                if (@IPS_GetObjectIDByIdent($old,$this->InstanceID)) {
+                    $value=$field==='Text' ? $label : $this->parseNumberWithUnit($point[$field]);
+                    if ($value!==null) { $this->SetValue($old,$value); }
+                }
             }
-            $seen[$ident] = true;
         }
+        return $this->publish($cards);
     }
 
-    // Cleanup: alle „unsere“ Variablen entfernen, die diesmal nicht gesehen wurden
-    foreach (array_keys($existingIdents) as $ident) {
-        if (!isset($seen[$ident]) && $this->isOurIdent($ident)) {
-            $this->UnregisterVariable($ident);
-        }
-    }
-
-    $this->SendDebug('Update.Done', 'ok', 0);
-    return $this->publish($cards);
-}
-
-    // ------------------------ Datenerfassung ------------------------
     private function getData(): array
     {
-        $ip   = $this->ReadPropertyString('IPAddress');
+        $ip   = trim($this->ReadPropertyString('IPAddress'));
         $port = $this->ReadPropertyInteger('Port');
         if ($ip === '' || $ip === '0.0.0.0') {
             throw new Exception('IP-Adresse ist nicht gesetzt.');
         }
-        $this->requireRemoteHost($ip);
+        if (filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV6)) { $ip='['.$ip.']'; }
+        elseif (!preg_match('/^[a-z0-9][a-z0-9.-]*$/iD',$ip) || $port<1 || $port>65535) {
+            throw new RuntimeException('Adresse oder Port prüfen.');
+        }
         $url = "http://{$ip}:{$port}/data.json";
 
-        $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => false, 'follow_location'=>0]]);
         $content = @file_get_contents($url, false, $ctx);
         if ($content === false) {
             throw new Exception("HTTP-Fehler beim Abruf von {$url}");
@@ -407,6 +229,7 @@ class HWMonitor extends IPSModuleStrict
             throw new Exception("Ungültiges JSON von {$url}");
         }
         $this->rememberLibre($data);
+        $this->SetBuffer('LibreLoaded',(string)time());
         return $data;
     }
 
@@ -450,9 +273,7 @@ class HWMonitor extends IPSModuleStrict
         if ($hasChildren) {
             return false;
         }
-        if (!empty($node['Text'])) {
-            return true;
-        }
+
         foreach (['Min','Value','Max'] as $k) {
             $u = null;
             if ($this->parseNumberWithUnit($node[$k] ?? null, $u) !== null) {
@@ -514,16 +335,12 @@ class HWMonitor extends IPSModuleStrict
         return 'Variable_' . $pos . '_' . $field; // Pos*10 wird über Positionsparameter gesetzt
     }
 
-    private function isOurIdent(string $ident): bool
-    {
-        return (bool)preg_match('/^Variable_\d+_(Text|Min|Value|Max)$/', $ident);
-    }
-
     private function parseNumberWithUnit($raw, ?string &$unitOut = null): ?float
     {
         if ($raw === null) { return null; }
         if (is_numeric($raw)) { $unitOut = ''; return (float)$raw; }
         if (!is_string($raw)) { return null; }
+        $raw = str_replace(',', '.', $raw);
         if (preg_match('/([-+]?\d+(?:\.\d+)?)\s*([%°A-Za-z\/\.]+)?/u', $raw, $m)) {
             $unitOut = isset($m[2]) ? trim($m[2]) : '';
             return (float)$m[1];
@@ -557,21 +374,25 @@ class HWMonitor extends IPSModuleStrict
         $type = is_string($type) ? ucfirst(strtolower($type)) : '';
         $map = [
             'Clock'       => 'HW.Clock',
-            'Load'        => '~Progress',
+            'Load'        => 'HW.Percent',
             'Temperature' => 'HW.Temp',
             'Fan'         => 'HW.Fan',
             'Voltage'     => '~Volt',
             'Power'       => '~Watt',
             'Data'        => 'HW.Data',
-            'Level'       => '~Progress',
+            'Level'       => 'HW.Percent',
             'Throughput'  => 'HW.Rate',
             'Frequency'   => 'HW.Clock',
-            'Usage'       => '~Progress',
+            'Usage'       => 'HW.Percent',
             'Memory'      => 'HW.Data',
             'Bandwidth'   => 'HW.Rate',
-            ''            => '~Intensity.100'
+            ''            => ''
         ];
-        return $map[$type] ?? '~Intensity.100';
+        $profile = $map[$type] ?? '';
+        if ($profile !== '' && (!IPS_VariableProfileExists($profile) || IPS_GetVariableProfile($profile)['ProfileType'] !== 2)) {
+            return '';
+        }
+        return $profile;
     }
 
     // ------------------------ Options (Form) ------------------------
@@ -602,7 +423,7 @@ class HWMonitor extends IPSModuleStrict
                 'uid'     => $uid,
                 'caption' => $caption,
                 'type'    => $type,
-                'icon'    => (string)($node['ImageURL'] ?? '')
+                'reading' => (string)($node['Value'] ?? '—')
             ];
         }
 

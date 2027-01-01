@@ -4,7 +4,7 @@ Ein Rechner pro Instanz, eine gemeinsame HTML-Übersicht. Der Symcon-Server kann
 
 ## Dieser Symcon-Server · Windows und Linux
 
-Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen. Kein SSH, kein Libre, keine PowerShell, kein Shell-Prozess. Die weiter unten beschriebenen Skripte sind nur für andere Rechner erforderlich.
+Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen. Kein SSH, kein Libre, keine PowerShell, kein Shell-Prozess. Die Installationsskripte sind nur für die separate SSH-Betriebsart erforderlich.
 
 In der Instanz unter **Lokale Sensoren** je Zeile getrennt auswählen:
 
@@ -26,13 +26,15 @@ Die Spalte **Wert** ist eine Momentaufnahme beim Öffnen des Formulars. Nach ein
 
 Die Netzwerkdatenrate ergibt sich aus zwei aufeinanderfolgenden Zählerständen. Nach Neustart oder Zählerrücksetzung erscheint vorübergehend ein Strich. Ausgefallene Sensoren werden nicht durch erfundene Nullwerte ersetzt.
 
-**Umstellung ab Build 5:** CPU, RAM, Systemlaufwerk und Laufzeit sind voreingestellt. Die lokale Variable `Uptime` enthält ab jetzt Sekunden seit dem Start des Symcon-Dienstes (`IPS_GetKernelStartTime`). Bei älteren Archivdaten und eigenen Automationen den Wechsel von Rechner- auf Dienstlaufzeit beachten. SSH-Ziele liefern weiterhin die Rechnerlaufzeit. Lokale IPs, localhost und der eigene Rechnername werden als Ziele für SSH und Libre abgewiesen. Verwende für Netzwerkziele deren eindeutige Adresse.
+**Umstellung ab Build 5:** CPU, RAM, Systemlaufwerk und Laufzeit sind voreingestellt. Die lokale Variable `Uptime` enthält ab jetzt Sekunden seit dem Start des Symcon-Dienstes (`IPS_GetKernelStartTime`). Bei älteren Archivdaten und eigenen Automationen den Wechsel von Rechner- auf Dienstlaufzeit beachten. SSH-Ziele liefern weiterhin die Rechnerlaufzeit. Derselbe Rechner kann parallel über mehrere Instanzen mit unterschiedlichen Quellen abgefragt werden.
 
-## Libre Hardware Monitor · Versionsprüfung
+## Libre Hardware Monitor und HTML-SDK
 
-Bei entfernten Libre-Instanzen wird die installierte Version aus dem Feld `Version` der Antwort von `/data.json` gelesen. Ältere Server ohne dieses Feld erscheinen als **Unbekannt**. Ohne ausgewählte Sensoren steht **Sensoren auswählen** im Konfigurator. Das ist ein Einrichtungshinweis. In der Instanz die gewünschten Zeilen aktivieren und übernehmen.
+Für Libre eine Instanz **HW Monitor** mit der Adresse und dem HTTP-Port des Webservers (Standard 8085) anlegen. Übernehmen und das Formular neu öffnen. Unter **Sensoren** die gewünschten Zeilen aktivieren und erneut übernehmen. Je aktivem Sensor wird ein Istwert als Variable unter der Instanz angelegt. Minimum und Maximum erscheinen als Zusatzinformation in der Kachel. Auch eine auf dem Symcon-Rechner laufende Libre-Installation ist zulässig. Die lokale PHP-Instanz bleibt davon unabhängig.
 
-**Version jetzt prüfen** vergleicht mit dem neuesten stabilen [GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Die automatische Prüfung ist standardmäßig aus. Optional **Stabile Libre-Version täglich auf GitHub prüfen** aktivieren. Dann wird beim nächsten Messzyklus und anschließend höchstens einmal pro 24 Stunden je laufender Instanz geprüft. Manuelle Prüfungen haben eine Minute Mindestabstand. Das Ergebnis steht im Instanzformular und nach Aktualisieren im Konfigurator. Bei einem Netzfehler bleibt die Sensorabfrage unabhängig funktionsfähig. Es werden keine System- oder Sensordaten an GitHub übermittelt und keine Updates installiert.
+Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine HTML-SDK-Kachel, die nach jeder Messung automatisch aktualisiert wird. Ältere Dashboard-Variablen bleiben für bestehende Verknüpfungen nutzbar. Neue Instanzen benötigen keine HTMLBox. Zur Gesamtansicht die Instanz **Alle Rechner** hinzufügen.
+
+Die installierte Libre-Version kommt aus `/data.json`. Wenn das Feld `Version` fehlt, erscheint **Unbekannt**. Beim Start einer konfigurierten Libre-Instanz vergleicht das Modul die Version mit dem [aktuellen stabilen GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Weitere Prüfungen erfolgen bei aktiven Messzyklen nach 24 Stunden, bei Fehlern frühestens nach einer Stunde. Das Ergebnis erscheint in der Instanz und im Konfigurator. GitHub erhält bei der Abfrage keine Sensordaten. Es werden keine Updates installiert.
 
 ## Installationsskripte
 
@@ -59,9 +61,9 @@ Bei einem geänderten Hostschlüssel zuerst die Ursache prüfen. Ältere oder in
 1. In der Modulverwaltung das Repository `https://github.com/mb-stern/HW-Monitor.git` mit Branch **development** einrichten. Bei vorhandener Bibliothek den Branch wechseln, keine zweite Kopie mit derselben ID installieren. Vor dem Test die Konfiguration sichern. Mindestversion IP-Symcon 8.1.
 2. Eine Instanz **HW Monitor** erstellen, nach dem Rechner benennen und **Dieser Symcon-Server** auswählen. Übernehmen und **Jetzt aktualisieren** drücken. Das Intervall ist in Sekunden angegeben (Standard 30, 0 für manuell).
 3. Für jeden weiteren Rechner eine Instanz **Windows über SSH** oder **Linux über SSH** anlegen. Die Auswahl bezeichnet das Zielsystem. Unten die IP-Adresse oder den DNS-Namen und unter **SSH-Zugang** Benutzer, SSH-Port (normalerweise 22), Schlüsseldatei und known_hosts eintragen. Der HTTP-Port gehört nur zu Libre.
-4. Eine weitere Instanz mit **Gesamtübersicht** anlegen. Die Stringvariable **Hardware Monitor** (`Dashboard`, Profil `~HTMLBox`) in die Visualisierung aufnehmen. Bei Bedarf die HTMLBox-Höhe an die Anzahl der Rechner anpassen. Die Übersicht liest bei jeder Aktualisierung alle Rechnerinstanzen dieser Bibliothek aus. Weitere Übersichten werden übersprungen. Jede Rechnerinstanz hat auch eine eigene Kachel.
+4. Eine weitere Instanz mit **Gesamtübersicht** anlegen. Die Instanz direkt in die Kachelvisualisierung aufnehmen. Die Übersicht liest bei jeder Aktualisierung alle Rechnerinstanzen dieser Bibliothek aus. Weitere Übersichten werden übersprungen. Jede Rechnerinstanz hat auch eine eigene Kachel.
 
-Bestehende Instanzen bleiben auf **Libre Hardware Monitor**. Nach einem Wechsel der Betriebsart das Formular erneut öffnen. Für verschiedene Quellen separate Instanzen verwenden. Bereits vorhandene Variablen der vorherigen Quelle werden beim Umschalten nicht automatisch bereinigt. [Libre konfigurieren und Sensoren auswählen](HW%20Monitor/README.md).
+Die Quelle wird bei der Ersteinrichtung gewählt. Das konfigurierte Formular zeigt nur Einstellungen der gewählten Quelle. Für verschiedene Quellen separate Instanzen verwenden. Bereits vorhandene Variablen der vorherigen Quelle werden beim Umschalten nicht automatisch bereinigt. [Libre konfigurieren und Sensoren auswählen](HW%20Monitor/README.md).
 
 ## SSH auf dem Symcon-Server vorbereiten
 
@@ -163,7 +165,7 @@ Der Rechnername sollte ohne Kennworteingabe erscheinen. Zur Kontrolle erneut mit
 
 ## Messwerte und Fehlerdiagnose
 
-- **CPU**, **RAM**, **Disk** in Prozent, **Uptime** in Sekunden, **Available** als Ergebnis des letzten Messversuchs. Auf entfernten SSH-Zielen verwendet Windows CIM, Linux misst CPU über etwa eine Sekunde und RAM anhand von MemAvailable. Disk betrifft das Windows-Systemlaufwerk bzw. unter Linux das Dateisystem von `/`. Für Temperaturen oder Lüfter weiterhin Libre verwenden.
+- **CPU**, **RAM**, **Disk** in Prozent, **Uptime** in Sekunden, **Available** als Ergebnis des letzten Messversuchs. Auf entfernten SSH-Zielen verwendet Windows CIM, Linux misst CPU über etwa eine Sekunde und RAM anhand von MemAvailable. Disk betrifft das Windows-Systemlaufwerk bzw. unter Linux das Dateisystem von `/`. Für Temperaturen oder Lüfter eine separate Libre-Instanz verwenden.
 - Die Kachel markiert Werte ab 90 % orange. Bei Fehlern bleiben die letzten Zahlenvariablen erhalten, Available wird falsch. Die Übersicht zeigt den Fehler. Nach mehr als drei Intervallen (mindestens 45 Sekunden) gilt eine Messung als veraltet. Manuelle Instanzen zeigen den Zeitstempel. Nach einem Neustart ggf. manuell aktualisieren.
 - Die Übersicht greift nur auf zwischengespeicherte Daten zu. Ein Fehler bedeutet nicht zwingend, dass der Rechner ausgeschaltet ist. Debug-Ausgabe der Rechnerinstanz prüfen. Bei SSH-Fehlern Benutzer, Schlüsselrechte, Hostname, Port und known_hosts unter dem Dienstkonto prüfen. Keine zusätzlichen Ausgaben in Shell-Startdateien erzeugen.
 - Nur SSH-Abfragen benötigen PHP `proc_open`, ein beschreibbares temporäres Verzeichnis und die Berechtigung, Programme zu starten. SSH-Verbindungsaufbau maximal 5 Sekunden, Prozesslimit 12 Sekunden. Für viele Rechner Abfragen zeitlich versetzen. Bei Containern beziehen sich lokale Messwerte auf die sichtbaren Systemressourcen.

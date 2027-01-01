@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:var(--content-color, #eef6fa); font:var(--font-size,14px) system-ui,sans-serif }
+main { overflow:auto; max-height:100vh; scrollbar-width:thin; font-variant-numeric:tabular-nums }
+main section { min-width:0 }
+main section b { flex-shrink:0; max-width:58%; text-align:right }
+main small { display:block; margin-top:5px }
+@media(max-width:340px) {
+  main > div, main section { padding:10px!important; border-radius:12px!important }
+  main section > div { font-size:13px }
+}
+</style>
+</head>
+<body>
+<main id="hosts" aria-live="polite"><!--HOSTS--></main>
+<script>
+function handleMessage(html) {
+    if (typeof html === 'string') {
+        document.getElementById('hosts').innerHTML = html;
+    }
+}
+</script>
+</body>
+</html>

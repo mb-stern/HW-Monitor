@@ -1,6 +1,6 @@
 # Installation mit dem HW Monitor Konfigurator
 
-Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und deren HTMLBox in die Visualisierung aufnehmen.
+Für bestehende Libre-Instanzen, die lokale Messung und die Übersicht brauchst du **kein SSH-Setup**. Nach dem Update einmal den **HW Monitor Configurator** in Symcon anlegen. Vorhandene Instanzen erscheinen mit ihrer echten Instanz-ID automatisch unten in der Liste. Für alle gemeinsam eine Instanz **Alle Rechner** erstellen und diese Instanz direkt in die Kachelvisualisierung aufnehmen.
 
 Für neue SSH-Ziele im Konfigurator **Rechner vorbereiten – Anleitung** öffnen und **Windows herunterladen (.ps1)** oder **Linux herunterladen (.sh)** wählen. Symcon lädt das Skript von GitHub und prüft vor der Ausgabe die SHA-256-Prüfsumme. Der Download startet keine Installation. Alternativ den Ordner `docs/setup` aus dem Repository verwenden. Immer das Skript für das Betriebssystem des Rechners verwenden, an dem du gerade arbeitest. Keine Netzwerksuche und keine automatische Installation auf fremden Rechnern.
 
