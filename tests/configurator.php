@@ -117,4 +117,8 @@ assert($rows[array_search('192.168.1.101:61210',$addresses)]['create']['configur
 assert(array_column(formFor($m)['elements'],'caption')[0]==='Installation und Downloads');
 assert(!preg_match('/LibreHosts|GlancesHosts/',json_encode(formFor($m))));
 assert(substr_count(json_encode(formFor($m)),'"download"')===4);
+$items=formFor($m)['elements'][0]['items'];
+$links=array_values(array_filter($items,fn($item)=>!empty($item['link'])));
+assert(count($links)===1 && $links[0]['onClick']==='echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases";');
+assert(!str_contains(json_encode($items),'0.9.4'));
 echo "Glances and parallel discovery OK\n";

@@ -162,9 +162,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
         }
         return json_encode(['elements'=>[
             ['type'=>'ExpansionPanel','caption'=>'Installation und Downloads','expanded'=>false,'items'=>[
-                ['type'=>'Label','caption'=>'Libre 0.9.4 erkennt auch RAID-Laufwerke am HPE S100i. Defender-Sperren beibehalten.'],
-                ['type'=>'Button','caption'=>'Windows · Libre 0.9.4 (ZIP)','link'=>true,'onClick'=>'echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.4/LibreHardwareMonitor-net472.zip";'],
-                ['type'=>'Button','caption'=>'Libre 0.9.4 auf GitHub','link'=>true,'onClick'=>'echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4";'],
+                ['type'=>'Button','caption'=>'Libre Hardware Monitor · Releases','link'=>true,'onClick'=>'echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases";'],
                 ['type'=>'Label','caption'=>'Glances · Auf dem Ziel starten, Symcon-IP eingeben. Dauert einige Minuten.'],
                 ['type'=>'Button','caption'=>'Windows · PowerShell','download'=>'Glances-Windows.ps1','onClick'=>'echo HWC_SetupDownload($id, "Glances-Windows.ps1");'],
                 ['type'=>'Label','caption'=>'Ggf. nach Prüfung unter Eigenschaften zulassen. PowerShell ISE als Admin → F5.'],
@@ -172,8 +170,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
                 ['type'=>'Button','caption'=>'Raspberry Pi OS','download'=>'Glances-Raspi.sh','onClick'=>'echo HWC_SetupDownload($id, "Glances-Raspi.sh");'],
                 ['type'=>'Label','caption'=>'Im Downloadordner: sudo bash Glances-Linux.sh oder sudo bash Glances-Raspi.sh'],
                 ['type'=>'Button','caption'=>'macOS','download'=>'Glances-macOS.sh','onClick'=>'echo HWC_SetupDownload($id, "Glances-macOS.sh");'],
-                ['type'=>'Label','caption'=>'Im Terminal: bash Glances-macOS.sh · Start bei Anmeldung.'],
-                ['type'=>'Button','caption'=>'Anleitung und Quellcode','link'=>true,'onClick'=>'echo "https://github.com/mb-stern/HW-Monitor/tree/development/docs/setup";']
+                ['type'=>'Label','caption'=>'Im Terminal: bash Glances-macOS.sh · Start bei Anmeldung.']
             ]],
             ...($message!=='' ? [['type'=>'Label','caption'=>$message]] : [])
         ],'actions'=>[

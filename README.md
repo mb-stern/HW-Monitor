@@ -7,16 +7,12 @@ Der **HW Monitor Konfigurator** zeigt den Symcon-Server und erreichbare Libre- u
 | Einsatz | Datenquelle |
 |---|---|
 | Symcon-Server unter Windows oder Linux | Lokale PHP- und Symcon-Funktionen |
-| Weitere Windows-Rechner | [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) (Bestand) mit Webserver oder Glances |
+| Weitere Windows-Rechner | [Libre Hardware Monitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) mit Webserver oder Glances |
 | Weitere Linux-Rechner, Raspberry Pi und Mac | Glances mit REST-API 4 oder 5 |
-
-Die Versionsangabe bezeichnet die getestete Windows-Konfiguration. Andere Webserver mit kompatiblen Daten bleiben erreichbar.
 
 ### Raspberry Pi mit Symcon testen
 
 Auf dem Pi die lokale Instanz **Symcon-Server** verwenden. Der optionale [PHP-Test für die Symcon-Konsole](docs/Check-RaspberryPi.php) prüft zusätzlich, ob Temperatur, angeforderter CPU-Takt und Systemlaufzeit lesbar sind. Dazu den Inhalt in ein neues PHP-Skript auf dem Testsystem kopieren und einmal ausführen. Der Test legt keine Variablen an. Er fragt auch einen eventuell bereits laufenden lokalen Libre-Webserver auf Port 8085 ab. Eine fehlende Antwort ist für die lokale Messung unkritisch.
-
-Libre 0.9.4 verwendet zur [CPU-Erkennung](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/v0.9.4/LibreHardwareMonitorLib/Hardware/OpCode.cs) x86-Maschinencode. Das ist keine native ARM-Lösung für den Raspberry Pi. Die [Laufwerkserkennung](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/v0.9.4/LibreHardwareMonitorLib/Hardware/Storage/StorageGroup.cs) wird unter Linux übersprungen.
 
 ## Schnellstart
 
@@ -50,18 +46,7 @@ Auf dem Symcon-Rechner `http://<IP>:8085/data.json` öffnen und die Liste mit de
 
 Das optionale [Windows-Diagnoseskript](docs/Check-LibreDisks.ps1) lokal auf dem Rechner mit Libre ausführen. Es vergleicht Partitionen, Datenträger, Speichercontroller und die lokale Libre-Ausgabe. Es ändert keine Einstellungen. Bei abweichendem Port `-Port 8086` angeben.
 
-### HPE Smart Array S100i und Libre Hardware Monitor
-
-Auf einem **HPE ProLiant DL20 Gen10 mit Smart Array S100i SR Gen10** fehlten unter Libre Hardware Monitor 0.9.6 alle drei logischen RAID-Volumes bereits in `/data.json`. Nach dem Wechsel zurück auf [Version 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) waren sie wieder sichtbar.
-
-| Libre-Version | Erkannte Datenträger | Laufwerkssensoren im Modul |
-|---|---|---:|
-| 0.9.6 | NVMe-SSD und USB-Festplatte | 30 |
-| 0.9.4 | Dieselben beiden Geräte und drei HPE-RAID-Volumes | 35 |
-
-Mit 0.9.4 lieferte Libre für alle drei RAID-Volumes die Speicherbelegung. Bei den RAID-Volumes und der USB-Festplatte zeigten die Aktivitäts- und Übertragungswerte jedoch einen Strich. Ein Strich bedeutet, dass kein Messwert vorliegt.
-
-Der Vergleich deutet auf ein Kompatibilitätsproblem mit dieser Controller-Konfiguration hin. Bei 0.9.4 kann jedoch eine Blockade des WinRing0-Treibers die Mainboard-Abfrage verhindern. [Microsoft beschreibt das Risiko](https://support.microsoft.com/en-au/windows/security/threat-malware-protection/microsoft-defender-antivirus-alert-vulnerabledriver-winnt-winring0). Bei einer Defender-Warnung den Treiber blockiert lassen und keine Ausnahme einrichten. Für Laufwerksbelegung alternativ lokal PHP oder Glances verwenden.
+Bei RAID-Controllern kann die Erkennung je nach Libre-Version variieren. Ein Strich bedeutet, dass kein Messwert vorliegt.
 
 ## Dieser Symcon-Server · Windows und Linux
 
@@ -95,7 +80,7 @@ Für Libre eine Instanz **HW Monitor** mit der Adresse und dem HTTP-Port des Web
 
 Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine HTML-SDK-Kachel, die nach jeder Messung automatisch aktualisiert wird. Ältere Dashboard-Variablen bleiben für bestehende Verknüpfungen nutzbar. Neue Instanzen benötigen keine HTMLBox. Zur Gesamtansicht die Instanz **Alle Rechner** hinzufügen.
 
-Die installierte Libre-Version wird, falls gemeldet, ohne Update-Hinweis angezeigt. Bestehende Instanzen, Sensor-IDs und Variablen bleiben erhalten. [Libre 0.9.4 für Windows (ZIP)](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.4/LibreHardwareMonitor-net472.zip) erkennt auch RAID-Laufwerke am getesteten HPE S100i.
+Die installierte Libre-Version wird, falls gemeldet, ohne Update-Hinweis angezeigt. Bestehende Instanzen, Sensor-IDs und Variablen bleiben erhalten.
 
 ## Sensoren sortieren · Build 9
 
