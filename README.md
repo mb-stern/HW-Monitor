@@ -2,10 +2,26 @@
 
 Der **HW Monitor Konfigurator** zeigt den Symcon-Server und erreichbare Libre-Webserver. Jede Rechnerinstanz stellt ihre Messwerte als Variablen und als HTML-SDK-Kachel bereit. Über **Gemeinsame HTML-Kachel → Alle Rechner** entsteht eine Gesamtübersicht. Die Teilnahme ist in jeder Instanz einstellbar.
 
+## Unterstützte Konfigurationen
+
+| Einsatz | Datenquelle |
+|---|---|
+| Symcon-Server unter Windows oder Linux | Lokale PHP- und Symcon-Funktionen |
+| Weitere Windows-Rechner | [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) mit Webserver |
+| Weitere Linux-Rechner | Libre ist experimentell und für diese Konfiguration nicht freigegeben. |
+
+Die Versionsangabe bezeichnet die getestete Windows-Konfiguration. Andere Webserver mit kompatiblen Daten bleiben erreichbar.
+
+### Raspberry Pi mit Symcon testen
+
+Auf dem Pi die lokale Instanz **Symcon-Server** verwenden. Der optionale [PHP-Test für die Symcon-Konsole](docs/Check-RaspberryPi.php) prüft zusätzlich, ob Temperatur, angeforderter CPU-Takt und Systemlaufzeit lesbar sind. Dazu den Inhalt in ein neues PHP-Skript auf dem Testsystem kopieren und einmal ausführen. Der Test legt keine Variablen an. Er fragt auch einen eventuell bereits laufenden lokalen Libre-Webserver auf Port 8085 ab. Eine fehlende Antwort ist für die lokale Messung unkritisch.
+
+Libre 0.9.4 verwendet zur [CPU-Erkennung](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/v0.9.4/LibreHardwareMonitorLib/Hardware/OpCode.cs) x86-Maschinencode. Das ist keine native ARM-Lösung für den Raspberry Pi. Die [Laufwerkserkennung](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/v0.9.4/LibreHardwareMonitorLib/Hardware/Storage/StorageGroup.cs) wird unter Linux übersprungen.
+
 ## Schnellstart
 
 1. **Symcon-Server** in der Liste auswählen und **Erstellen** anklicken. Eine vorhandene Instanz bleibt erhalten. Lokal funktioniert die Messung unter Windows und Linux.
-2. Für einen weiteren Windows-Rechner [Libre Hardware Monitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) starten. Unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
+2. Für einen weiteren Windows-Rechner [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) starten. Unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
 3. Unter **Libre Hardware Monitor** im Konfigurator die private IPv4-Adresse eintragen, z. B. `192.168.1.50` oder `192.168.1.50:8086`. Mehrere Ziele durch Kommas trennen. **Übernehmen** und bei Bedarf **Aktualisieren** wählen. Auf dem Symcon-Server prüft der Konfigurator Port 8085 automatisch. Eine lokale PHP- und eine Libre-Instanz können nebeneinander bestehen.
 4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und die Sensoren in der Instanz aktivieren. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
 
