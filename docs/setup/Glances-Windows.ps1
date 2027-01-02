@@ -12,20 +12,60 @@ $name = 'HWMonitor-Glances'
 $dir = Join-Path $env:ProgramFiles $name
 $python = Join-Path $dir 'Scripts\python.exe'
 $runner = Join-Path $dir 'metrics.py'
-$base = Join-Path $env:ProgramFiles 'Python312\python.exe'
+function Find-GlancesPython {
+    foreach ($version in '3.14','3.13','3.12','3.11') {
+        $key = "HKLM:\SOFTWARE\Python\PythonCore\$version\InstallPath"
+        $registered = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).ExecutablePath
+        $standard = Join-Path $env:ProgramFiles ('Python' + $version.Replace('.','') + '\python.exe')
+        foreach ($path in @($standard,$registered)) {
+            if (!$path -or !(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+            if (!$path.StartsWith($env:ProgramFiles + '\',[StringComparison]::OrdinalIgnoreCase)) { continue }
+            & $path -I -c 'import sys,venv,ensurepip; sys.exit(not ((3,11)<=sys.version_info<(3,15) and sys.maxsize>2**32))' 2>$null
+            if ($LASTEXITCODE -eq 0) { return $path }
+        }
+    }
+}
+
+function Install-GlancesPython {
+    $answer = Read-Host 'Python fehlt. Python 3.14.11 von python.org fuer alle Benutzer installieren? [j/N]'
+    if ("$answer".Trim() -notmatch '^(j|ja|y|yes)$') { return }
+    $file = Join-Path $env:ProgramFiles ("HWMonitor-Python-" + [guid]::NewGuid() + '.exe')
+    $protocol = [Net.ServicePointManager]::SecurityProtocol
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = $protocol -bor [Net.SecurityProtocolType]::Tls12
+        Write-Host 'Lade Python von python.org und pruefe die Signatur ...'
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe' -OutFile $file -TimeoutSec 300
+        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+        if ($hash -ne '6151191BC5710E215E92EDD214056313415330105E563C8028B78054539DABAE') {
+            throw 'Python-Download: Pruefsumme stimmt nicht.'
+        }
+        $signature = Get-AuthenticodeSignature -LiteralPath $file
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '^CN=Python Software Foundation,') {
+            throw 'Die Signatur der Python Software Foundation konnte nicht bestaetigt werden.'
+        }
+        Write-Host 'Installiere Python ...'
+        $result = Start-Process -FilePath $file -ArgumentList '/quiet InstallAllUsers=1 Include_pip=1 Include_test=0 Include_launcher=0 PrependPath=0' -WindowStyle Hidden -PassThru -Wait
+        if ($result.ExitCode -eq 3010) { throw 'Windows neu starten und das Skript erneut ausfuehren.' }
+        if ($result.ExitCode -ne 0) { throw "Python-Installation fehlgeschlagen (Code $($result.ExitCode))." }
+        $installed = Find-GlancesPython
+        if (!$installed) { throw 'Python wurde nach der Installation nicht gefunden.' }
+        return $installed
+    } finally {
+        [Net.ServicePointManager]::SecurityProtocol = $protocol
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+    }
+}
 $task = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
 if (!$task -and (Get-NetTCPConnection -LocalPort 61208,61218 -State Listen -ErrorAction SilentlyContinue)) {
     throw 'Port 61208 oder 61218 belegt. Bei laufendem Glances den Konfigurator aktualisieren.'
 }
 Write-Host 'Glances wird eingerichtet. Das kann mehrere Minuten dauern.'
 if (!(Test-Path -LiteralPath $python)) {
-    if (!(Test-Path -LiteralPath $base)) {
-        if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-            throw 'Bitte Python 3.12 fuer alle Benutzer im Standardordner installieren und erneut starten.'
-        }
-        & winget.exe install --id Python.Python.3.12 --exact --source winget --scope machine
-        if (!(Test-Path -LiteralPath $base)) { throw 'Python 3.12 fuer alle Benutzer fehlt.' }
-    }
+    if (![Environment]::Is64BitProcess) { throw 'Bitte die 64-Bit-PowerShell verwenden.' }
+    $base = Find-GlancesPython
+    if (!$base) { $base = Install-GlancesPython }
+    if (!$base) { Write-Host 'Abgebrochen. Keine Installation.'; return }
     & $base -I -m venv $dir
     if ($LASTEXITCODE) { throw 'Python-Umgebung konnte nicht angelegt werden.' }
 }

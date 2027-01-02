@@ -34,7 +34,7 @@ Für andere Ports oder Netze eine **HW Monitor**-Instanz direkt anlegen und dort
 | Raspberry Pi OS ab Bookworm | [Glances-Raspi.sh](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-Raspi.sh) · `sudo bash Glances-Raspi.sh` |
 | macOS | [Glances-macOS.sh](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-macOS.sh) · `bash Glances-macOS.sh` |
 
-Die Einrichtung dauert einige Minuten. Windows startet Glances per Aufgabenplanung, Linux und Raspberry Pi per systemd, macOS bei Benutzeranmeldung. [Voraussetzungen, Autostart und Zugriff](docs/setup/README.md).
+Fehlt Python, fragt das Skript vor der Installation nach. **J** bestätigt, **Enter** bricht ab. Die Einrichtung dauert einige Minuten. Windows startet Glances per Aufgabenplanung, Linux und Raspberry Pi per systemd, macOS bei Benutzeranmeldung. [Voraussetzungen, Autostart und Zugriff](docs/setup/README.md).
 
 In der Glances-Instanz **Variable** und **Kachel** getrennt wählen. Reihenfolge, Anzeigename, Balken, Gauge und Verlauf funktionieren wie bei lokalen Sensoren. Verfügbar sind je nach System CPU und Kerne, RAM, Swap, Laufzeit, Dateisysteme, Datenträger- und Netzwerkverkehr sowie Temperaturen, Lüfter und Akku. Die Laufzeit gilt für das Betriebssystem. Ein Dateisystem ist kein physisches Laufwerk. Glances kann nur Sensoren des jeweiligen Betriebssystems melden.
 

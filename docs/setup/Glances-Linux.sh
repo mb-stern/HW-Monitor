@@ -11,8 +11,19 @@ if [ ! -f "$unit" ] && ss -ltnH | grep -E ':(61208|61218) ' >/dev/null; then
 fi
 read -r -p "IPv4 des Symcon-Servers: " peer
 echo 'Einrichtung kann mehrere Minuten dauern.'
-apt-get update
-apt-get install -y python3 python3-venv python3-dev build-essential
+confirm_python() {
+    local answer
+    read -r -p "$1 [j/N] " answer || answer=''
+    case "$answer" in
+        [jJ]|[jJ][aA]|[yY]|[yY][eE][sS]) return 0 ;;
+        *) echo 'Abgebrochen. Keine Installation.'; exit 0 ;;
+    esac
+}
+if ! "$python" -I -c 'import sys, venv, ensurepip; sys.exit(sys.version_info < (3,11))' 2>/dev/null; then
+    confirm_python 'Python oder venv fehlt. Python 3 samt venv und Build-Paketen per APT installieren?'
+    apt-get update
+    apt-get install -y python3 python3-venv python3-dev build-essential
+fi
 "$python" - "$peer" <<'PY'
 import ipaddress, sys
 ip = ipaddress.IPv4Address(sys.argv[1])

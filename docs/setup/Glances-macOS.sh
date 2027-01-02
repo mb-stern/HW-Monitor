@@ -12,8 +12,23 @@ if [ ! -f "$plist" ] && lsof -nP -iTCP:61208,61218 -sTCP:LISTEN >/dev/null; then
 fi
 read -r -p "IPv4 des Symcon-Servers: " peer
 echo 'Einrichtung kann mehrere Minuten dauern.'
+confirm_python() {
+    local answer
+    read -r -p "$1 [j/N] " answer || answer=''
+    case "$answer" in
+        [jJ]|[jJ][aA]|[yY]|[yY][eE][sS]) return 0 ;;
+        *) echo 'Abgebrochen. Keine Installation.'; exit 0 ;;
+    esac
+}
 python=python3
-if ! python3 -c 'import sys; sys.exit(sys.version_info<(3,11))' 2>/dev/null; then
+for candidate in python3.14 python3.13 python3.12 python3.11 python3; do
+    if command -v "$candidate" >/dev/null && "$candidate" -I -c 'import sys, venv, ensurepip; sys.exit(sys.version_info < (3,11))' 2>/dev/null; then
+        python="$(command -v "$candidate")"
+        break
+    fi
+done
+if [ "$python" = python3 ]; then
+    confirm_python 'Python fehlt. Python 3.12 mit Homebrew installieren?'
     command -v brew >/dev/null || { echo 'Bitte zuerst Python 3.12 von python.org installieren.'; exit 1; }
     brew install python@3.12
     python="$(brew --prefix python@3.12)/bin/python3.12"

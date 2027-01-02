@@ -2,7 +2,9 @@
 
 Den Symcon-Server lokal per PHP auslesen. Für Libre den Webserver einschalten. Für Glances im Konfigurator **Installation und Downloads** öffnen und das Skript auf dem Ziel starten. [Downloads und Startbefehle](../../README.md#glances-installieren).
 
-- Windows benötigt Python 3.12 für alle Benutzer. Fehlt es, versucht das Skript die Installation per WinGet. Bei „nicht digital signiert“ die Datei prüfen und ggf. unter **Eigenschaften → Zulassen** freigeben. Autostart über die Aufgabe **HWMonitor-Glances** mit dem lokalen Dienstkonto. Die Firewallregel gilt für private und Domänennetze.
+Alle vier Skripte fragen vor der Installation von Python oder fehlenden Python-Paketen des Betriebssystems nach. **J** oder **Ja** erlaubt die Installation. **Enter** oder **Nein** beendet das Setup. Ist Python mit venv bereits vorhanden, installiert das Skript Glances direkt in einer eigenen Umgebung.
+
+- Windows x64 verwendet Python 3.11 bis 3.14 aus dem Programme-Ordner für alle Benutzer. Bei Bedarf lädt das Skript [Python 3.14.11](https://www.python.org/downloads/release/python-31411/) direkt von python.org, prüft SHA-256 und die Herausgebersignatur und installiert es ohne WinGet. Bei „nicht digital signiert“ die Datei prüfen und ggf. unter **Eigenschaften → Zulassen** freigeben. Autostart über die Aufgabe **HWMonitor-Glances** mit dem lokalen Dienstkonto. Die Firewallregel gilt für private und Domänennetze.
 - Debian, Ubuntu und Raspberry Pi OS benötigen systemd und Python ab 3.11. Der Dienst **hwmonitor-glances** läuft mit einem eigenen dynamischen Benutzer. Status mit `systemctl status hwmonitor-glances`.
 - macOS benötigt Python ab 3.11 oder Homebrew. **de.hwmonitor.glances** läuft als LaunchAgent ab Anmeldung. Eingehende Verbindungen bei Bedarf in der lokalen Firewall zulassen.
 
