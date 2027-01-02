@@ -139,7 +139,7 @@ trait HWLocal
         $title=$pos===false ? $name : substr($name,0,$pos);
         $short=$pos===false ? $name : ucfirst(substr($name,$pos+strlen(' · ')));
         if (preg_match('/^Net[0-9a-f]{16}/',$id,$adapter)) {
-            return [$adapter[0],'Netzwerk · '.$title,$short];
+            return [$adapter[0],'Netzwerk · '.$title,str_replace('Versand','Senden',$short)];
         }
         if (preg_match('/^Core[0-9]+$/',$id)) { return ['cores','CPU-Kerne',$short]; }
         if (preg_match('/^(RAM|PageFile|Virtual|Disk|Volume|KernelDisk)/',$id)) {
@@ -171,13 +171,26 @@ trait HWLocal
         $grouped=in_array($property,['LocalSensors','GlancesSensors'],true);
         $defaults=self::DEFAULT_LOCAL;
         if ($grouped) {
-            $defaults=[];
-            $cores=[];
+            $buckets=[];
             foreach ($metrics as $id=>$metric) {
-                if (($metric['group'][0] ?? '')==='cores') { $cores[]=$id; }
-                else { $defaults[]=$id; }
+                [$kind,$title]=$metric['group'];
+                $rank=match (true) {
+                    $kind==='cpu'=>0,
+                    $title==='Arbeitsspeicher'=>1,
+                    $title==='System'=>2,
+                    in_array($kind,['volume','capacity'],true)=>3,
+                    $kind==='io'=>4,
+                    $kind==='network' || str_starts_with($kind,'Net')=>5,
+                    $kind==='cores'=>9,
+                    default=>6
+                };
+                $buckets[$rank][$kind.':'.$title][]=$id;
             }
-            $defaults=array_merge($defaults,$cores);
+            ksort($buckets);
+            $defaults=[];
+            foreach ($buckets as $groups) {
+                foreach ($groups as $ids) { array_push($defaults,...$ids); }
+            }
         }
         $ids=array_unique(array_merge(array_keys($saved),$defaults,array_keys($metrics)));
         $list=[];

@@ -93,10 +93,9 @@ assert($m->values===['Core0'=>15.0]);
 assert(substr_count($m->tile,'<article')===1);
 assert(str_contains($m->tile,'Akku') && !str_contains($m->tile,'Symcon-Laufzeit'));
 $m->props['Mode']='libre';
-$m->buffers['LibreLoaded']=(string)time();
 $m->buffers['ReleaseInfo']=json_encode(['latest'=>'0.9.6','at'=>time()]);
 assert(!$m->Update());
-assert(str_contains($m->tile,'Sensoren auswählen'));
+assert(str_contains($m->tile,'IP-Adresse ist nicht gesetzt'));
 $m->buffers['ReleaseInfo']=json_encode(['latest'=>'0.9.6','at'=>time()]);
 $remember=new ReflectionMethod($m,'rememberLibre');
 $remember->invoke($m,['Version'=>'0.9.5']);
@@ -153,7 +152,7 @@ class FixtureHTTP {
         if ($path!=='http://10.0.1.7:8085/data.json') {return false;}
         $this->data=json_encode(['Text'=>'Sensor','Version'=>'0.9.5','Children'=>[
             ['Text'=>'Test <PC>','Children'=>[
-                ['SensorId'=>'/cpu/load/0','Text'=>'Last','Value'=>'62,5 %','Min'=>'10 %','Max'=>'79 %','Type'=>'Load'],
+                ['SensorId'=>'/cpu/load/0','Text'=>'CPU Total','Value'=>'62,5 %','Min'=>'10 %','Max'=>'79 %','Type'=>'Load'],
                 ['SensorId'=>'/cpu/temp/1','Text'=>'Kern','Value'=>'48 °C','Type'=>'Temperature']
             ]]
         ]]);
@@ -170,14 +169,17 @@ foreach (['http','https'] as $scheme) {
 $m=new HWMonitor();
 $m->props['Mode']='libre';
 $m->props['IPAddress']='10.0.1.7';
-assert(!$m->Update());
+assert($m->Update() && !$m->registered && !$m->values);
+assert(str_contains($m->tile,'Auslastung') && !str_contains($m->tile,'Kern'));
 $form=json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR);
 $fields=array_column($form['elements'],null,'name');
 $list=$fields['SelectedSensors']['values'];
 assert(count($list)===2 && !isset($fields['Mode']));
 assert(!str_contains(json_encode($form),'SSH') && !str_contains(json_encode($form),'CheckLibre'));
 assert($m->LibreVersion()==='0.9.5');
-foreach ($list as &$entry) { $entry['active']=$entry['type']==='Load'; }
+assert(count(array_filter(array_column($list,'tile')))===1);
+assert(!array_filter(array_column($list,'active')));
+foreach ($list as &$entry) { $entry['active']=$entry['type']==='Load'; unset($entry['tile']); }
 unset($entry);
 $m->props['SelectedSensors']=json_encode($list);
 assert($m->Update());
@@ -185,6 +187,13 @@ assert(FixtureHTTP::$checks===0);
 assert(count($m->registered)===1 && reset($m->values)===62.5);
 assert(str_contains($m->tile,'62,5 %') && str_contains($m->tile,'&lt;PC&gt;'));
 assert(!str_contains($m->tile,'Kern'));
+$independent=new HWMonitor();
+$independent->props=$m->props;
+foreach ($list as &$entry) { $entry['tile']=!$entry['active']; }
+unset($entry);
+$independent->props['SelectedSensors']=json_encode($list);
+assert($independent->Update() && count($independent->registered)===1);
+assert(str_contains($independent->tile,'Kern') && !str_contains($independent->tile,'62,5 %'));
 echo "Libre and SDK OK\n";
 
 $cfg=new ReflectionMethod($m,'configureTile');
@@ -272,7 +281,7 @@ function orderedList($instance,$key) {
 $m->InstanceID=1;
 $m->props['Mode']='libre';
 $rows=array_reverse(orderedList($m,'SelectedSensors'));
-foreach ($rows as &$r) { $r['active']=true; }
+foreach ($rows as &$r) { $r['active']=true; $r['tile']=true; }
 unset($r);
 $m->props['SelectedSensors']=json_encode($rows);
 $reloaded=orderedList($m,'SelectedSensors');

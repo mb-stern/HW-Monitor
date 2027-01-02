@@ -6,12 +6,12 @@
 
 1. In Libre Hardware Monitor den Webserver aktivieren. Prüfen, ob `http://<Adresse>:8085/data.json` vom Symcon-Server erreichbar ist.
 2. In Symcon eine Instanz **HW Monitor** anlegen. Für Libre unter **Verbindung, Intervall und Verlauf** Adresse und Port eintragen. Übernehmen und das Formular neu öffnen. Auch auf dem Symcon-Rechner selbst kann Libre genutzt werden.
-3. In der Liste die gewünschten Sensoren unter **Aktiv** markieren, unter **Darstellung** zwischen Balken, Gauge, Verlauf und Nur Wert wählen und übernehmen. Die Spalte **Messwert** enthält eine Momentaufnahme. Bei einer Störung steht die Meldung oberhalb der Liste.
+3. Unter **Kachel** die kompakte Vorauswahl anpassen, **Variable** nur bei Bedarf anhaken, unter **Darstellung** zwischen Balken, Gauge, Verlauf und Nur Wert wählen und übernehmen. Die Spalte **Messwert** enthält eine Momentaufnahme. Bei einer Störung steht die Meldung oberhalb der Liste.
 4. Für die HTML-SDK-Kachel die **Instanz** in der Kachelvisualisierung auswählen. Die Kachel zeigt die angehakten Sensoren mit aktuellem Wert, Minimum und Maximum. Für die gemeinsame Kachel im Konfigurator **Alle Rechner** anlegen.
 
 ## Variablen
 
-Jeder ausgewählte Libre-Sensor erhält eine numerische Istwertvariable unter der Instanz. Aktivierte Sensoren werden anhand der Sensor-ID zugeordnet. Bei einer Abwahl stoppt die Aktualisierung. Die Variable bleibt mit ihrem letzten Wert erhalten, damit Archivdaten und Verknüpfungen erhalten bleiben. Bereits vorhandene Variablen für Pfad, Minimum und Maximum werden für aktive Sensoren weiter aktualisiert. Bei neuen Sensoren entstehen diese zusätzlichen Variablen nicht.
+Jeder unter **Variable** ausgewählte Libre-Sensor erhält eine numerische Istwertvariable unter der Instanz. Aktivierte Sensoren werden anhand der Sensor-ID zugeordnet. Bei einer Abwahl stoppt die Aktualisierung. Die Variable bleibt mit ihrem letzten Wert erhalten, damit Archivdaten und Verknüpfungen erhalten bleiben. Bereits vorhandene Variablen für Pfad, Minimum und Maximum werden für aktive Sensoren weiter aktualisiert. Bei neuen Sensoren entstehen diese zusätzlichen Variablen nicht.
 
 ## Libre-Version
 

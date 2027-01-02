@@ -19,11 +19,15 @@ Auf dem Pi die lokale Instanz **Symcon-Server** verwenden. Der optionale [PHP-Te
 1. **Symcon-Server** in der Liste auswählen und **Erstellen** anklicken. Eine vorhandene Instanz bleibt erhalten. Lokal funktioniert die Messung unter Windows und Linux.
 2. Bei einem bestehenden Libre-System unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
 3. Für Glances unter **Installation und Downloads** das passende Skript auf dem Ziel ausführen. Als einzige Netzwerkangabe die private IPv4-Adresse des Symcon-Servers eingeben. Den Konfigurator anschließend erneut öffnen.
-4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und die Sensoren in der Instanz aktivieren. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
+4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und bei Bedarf die Sensorauswahl anpassen. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
 
 Die Hintergrundsuche prüft mit PHP-cURL die Standardports 8085 (Libre) und 61208 (Glances) im direkt angeschlossenen privaten IPv4-Netz, je Schnittstelle höchstens das eigene /24. Einige Sekunden warten. Nur gültige Messdaten ergeben einen Treffer. Die Rechnerliste blendet 127.0.0.1 aus. Derselbe Rechner kann als **Lokal**, **Libre** und **Glances** gleichzeitig erscheinen. Bereits erstellte Instanzen bleiben bei einem Ausfall sichtbar.
 
 Für andere Ports oder Netze eine **HW Monitor**-Instanz direkt anlegen und dort Quelle, Adresse und Port festlegen. Bereits gespeicherte Suchadressen bleiben erhalten. HTTP nur im vertrauenswürdigen LAN verwenden.
+
+## Gemeinsame Darstellung
+
+Die lokale PHP-Kachel und Glances zeigen standardmäßig alle erfassten Werte. Libre startet mit einer kompakten Auswahl. Alle drei gruppieren die Werte nach Komponente, Laufwerk und Netzwerkadapter. Mit **Kachel** die Anzeige reduzieren oder erweitern. **Variable** legt nur für angehakte Werte eine Symcon-Variable an. Bestehende Auswahlen und eigene Namen bleiben erhalten.
 
 ## Glances installieren
 
@@ -78,7 +82,7 @@ Die lokale Variable `Uptime` enthält seit Build 5 Sekunden seit dem Start des S
 
 ## Libre Hardware Monitor und HTML-SDK
 
-Für Libre eine Instanz **HW Monitor** mit der Adresse und dem HTTP-Port des Webservers (Standard 8085) anlegen. Übernehmen und das Formular neu öffnen. Unter **Sensoren** die gewünschten Zeilen aktivieren und erneut übernehmen. Je aktivem Sensor wird ein Istwert als Variable unter der Instanz angelegt. Minimum und Maximum erscheinen als Zusatzinformation in der Kachel. Auch eine auf dem Symcon-Rechner laufende Libre-Installation ist zulässig. Die lokale PHP-Instanz bleibt davon unabhängig.
+Für Libre eine Instanz **HW Monitor** mit der Adresse und dem HTTP-Port des Webservers (Standard 8085) anlegen. Übernehmen und das Formular neu öffnen. Unter **Sensoren** die Vorauswahl anpassen und übernehmen. Standardmäßig erscheinen je nach Verfügbarkeit CPU- und GPU-Auslastung, Arbeitsspeicher, Temperaturen, Laufwerksbelegung und Übertragungsraten. Bisherige **Aktiv**-Häkchen werden für Variable und Kachel übernommen. Minimum und Maximum erscheinen als Zusatzinformation in der Kachel. Auch eine auf dem Symcon-Rechner laufende Libre-Installation ist zulässig. Die lokale PHP-Instanz bleibt davon unabhängig.
 
 Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine HTML-SDK-Kachel, die nach jeder Messung automatisch aktualisiert wird. Ältere Dashboard-Variablen bleiben für bestehende Verknüpfungen nutzbar. Neue Instanzen benötigen keine HTMLBox. Zur Gesamtansicht die Instanz **Alle Rechner** hinzufügen.
 
@@ -104,7 +108,7 @@ In der jeweiligen Rechnerinstanz pro Sensor **Darstellung** wählen und **Übern
 - **Verlauf** zeigt den aktuellen Wert, die Kurve und den kleinsten und größten dargestellten Wert. **Zeitraum für Verlauf** gilt für alle Kurven dieser Instanz. Möglich sind 15 Minuten, eine Stunde (Standard), sechs Stunden und 24 Stunden. Bei Libre ist die Einstellung unter **Verbindung, Intervall und Verlauf**.
 - **Nur Wert** eignet sich für lange Angaben. Text wie IP-Adressen und Rechnernamen wird unabhängig von der Auswahl stets als Text angezeigt.
 
-Unter **Lokale Sensoren** oder **Glances-Sensoren** zusätzlich das Häkchen **Kachel** setzen. Bei Libre genügt **Aktiv**. Die Auswahl der Darstellung verändert keine Variablen oder Archiv-Einstellungen.
+Für die Anzeige bei allen drei Quellen das Häkchen **Kachel** setzen. Die Auswahl der Darstellung verändert keine Variablen oder Archiv-Einstellungen.
 
 Der Verlauf entsteht ab Auswahl aus echten Messungen. Beim ersten Laden einer Kurve liest das Modul, falls vorhanden, bis zu 1.000 bereits archivierte Werte der betreffenden Variable aus dem gewählten Zeitraum. Die Anzeige fasst die Messungen in etwa 120 Zeitabschnitte zusammen. Ohne Archiv bleibt der Verlauf im flüchtigen Instanzpuffer. Nach einem Neustart oder einem Wechsel des Zeitraums kann er neu beginnen. Die Kurve erscheint ab zwei Messpunkten.
 

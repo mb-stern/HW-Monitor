@@ -45,7 +45,6 @@ class HWMonitor extends IPSModuleStrict
 
         $this->SetBuffer('Snapshot', '');
         $this->SetBuffer('InstalledLibre','');
-        $this->SetBuffer('LibreLoaded','');
         if ($this->ReadPropertyString('Mode') !== 'libre') {
             $this->Update();
             return;
@@ -126,11 +125,74 @@ class HWMonitor extends IPSModuleStrict
         return $fields;
     }
 
-    private function libreRows(array $options): array
+    private function libreDisplay(string $uid,array $parts,string $type,string $reading): array
+    {
+        $name=(string)array_pop($parts);
+        // Standard path: Sensor > computer > hardware > category > sensor.
+        $device=count($parts)>=3 ? $parts[2] : (end($parts) ?: 'Libre');
+        $key=strtolower($uid);
+        $label=strtolower(trim($name));
+        $short=match ($label) {
+            'cpu total','gpu core','network utilization'=>'Auslastung',
+            'memory','virtual memory','used space'=>'Belegung',
+            'memory used','virtual memory used'=>'Belegt',
+            'memory available','virtual memory available'=>'Verfügbar',
+            'read rate'=>'Lesen','write rate'=>'Schreiben',
+            'download speed'=>'Empfang','upload speed'=>'Senden',
+            'temperature','cpu package','gpu temperature'=>'Temperatur',
+            default=>$name
+        };
+        $show=false;
+        $rank=8;
+        $kind='hardware';
+        if (preg_match('~^sensor:/(hdd|ssd|nvme)/(\d+)/~',$key,$drive)) {
+            $rank=3;
+            $device='Laufwerk '.strtoupper($drive[1]).' '.$drive[2].' · '.$device;
+            $show=in_array($label,['used space','temperature','read rate','write rate'],true);
+        } elseif (preg_match('~^sensor:/[^/]*cpu/~',$key)) {
+            $rank=0;
+            $device='CPU · '.$device;
+            $show=in_array($label,['cpu total','cpu package','core (tctl/tdie)','cpu (tctl/tdie)'],true)
+                && in_array(strtolower($type),['load','temperature'],true);
+            if ($label==='cpu package' && strtolower($type)!=='temperature') { $short=$name; }
+            if (str_starts_with($label,'cpu core #') && strtolower($type)==='load') {
+                $kind='cores';
+                $device.=' · Kerne';
+            }
+        } elseif (preg_match('~^sensor:/(ram|memory)/~',$key)) {
+            $rank=1;
+            $device=str_starts_with($label,'virtual ') ? 'Virtueller Speicher' : 'Arbeitsspeicher';
+            $show=in_array($label,['memory','memory used','memory available'],true);
+        } elseif (str_starts_with($key,'sensor:/nic/')) {
+            $rank=2;
+            $device='Netzwerk · '.$device;
+            $show=in_array($label,['network utilization','download speed','upload speed'],true);
+        } elseif (preg_match('~^sensor:/[^/]*gpu~',$key)) {
+            $rank=4;
+            $device='GPU · '.$device;
+            $show=in_array($label,['gpu core','gpu temperature'],true)
+                && in_array(strtolower($type),['load','temperature'],true);
+            if ($label==='gpu core') {
+                $short=match (strtolower($type)) {'load'=>'Auslastung','temperature'=>'Temperatur',default=>$name};
+            }
+        } else {
+            $show=in_array($label,['cpu total','memory','used space','temperature','download speed','upload speed'],true);
+        }
+        $priority=match ($short) {
+            'Belegung','Auslastung'=>0,'Gesamt','Belegt','Empfang','Temperatur'=>1,default=>2
+        };
+        $default=$show && $this->parseNumberWithUnit($reading)!==null;
+        return ['group'=>[$kind,$device,$short],'defaultTile'=>$default,'rank'=>[$rank,$device,$priority]];
+    }
+
+    private function libreRows(array $options,bool $form=false): array
     {
         $rows=[];
         $next=1;
-        foreach ($this->loadSelectedRows() as $row) {
+        $saved=$this->loadSelectedRows();
+        $legacySelection=(bool)array_filter($saved,static fn($row)=>$row['active'] && $row['tile']===null);
+        foreach ($saved as $row) {
+            $row['tile'] ??= $legacySelection ? $row['active'] : null;
             if ($row['uid']==='') { continue; }
             $next=max($next,$row['pos']+1);
             $row['reading']='Nicht verfügbar';
@@ -143,9 +205,15 @@ class HWMonitor extends IPSModuleStrict
                 'style'=>($previous['style'] ?? '') ?: (str_contains($opt['reading'],'%') ? 'bar' : 'value'),
                 'alias'=>(string)($previous['alias'] ?? ''),
                 'active'=>(bool)($previous['active'] ?? false),
+                'tile'=>$previous['tile'] ?? (!$legacySelection && $opt['defaultTile']),
                 'pos'=>($previous['pos'] ?? 0)>0 ? $previous['pos'] : $next++
             ] + $opt;
         }
+        foreach ($rows as &$entry) {
+            $entry['tile'] ??= false;
+            if ($form) { unset($entry['group'],$entry['defaultTile'],$entry['rank']); }
+        }
+        unset($entry);
         return array_values($rows);
     }
 
@@ -166,18 +234,19 @@ class HWMonitor extends IPSModuleStrict
             $fields=[
                 ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
                 ['type'=>'ExpansionPanel','caption'=>'Verbindung, Intervall und Verlauf','expanded'=>$error!=='','items'=>$fields],
-                ['type'=>'Label','caption'=>$error ?: $withValues.' von '.count($options).' Sensoren mit Messwert · Aktivieren und übernehmen.'],
+                ['type'=>'Label','caption'=>$error ?: $withValues.' von '.count($options).' Sensoren mit Messwert · Variable und Kachel getrennt wählen.'],
                 ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
                  'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                  'columns'=>[
-                    ['name'=>'active','caption'=>'Aktiv','width'=>'72px','edit'=>['type'=>'CheckBox'],'save'=>true],
+                    ['name'=>'active','caption'=>'Variable','width'=>'90px','edit'=>['type'=>'CheckBox'],'save'=>true],
+                    ['name'=>'tile','caption'=>'Kachel','width'=>'80px','edit'=>['type'=>'CheckBox'],'save'=>true],
                     ['name'=>'caption','caption'=>'Sensor','width'=>'auto','save'=>true],
                     ['name'=>'reading','caption'=>'Messwert','width'=>'155px','save'=>false],
                     $this->aliasColumn(), $this->styleColumn(),
                     ['name'=>'type','caption'=>'Typ','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'pos','caption'=>'Position','width'=>'1px','visible'=>false,'save'=>true],
                     ['name'=>'uid','caption'=>'ID','width'=>'1px','visible'=>false,'save'=>true]
-                 ],'values'=>$this->libreRows($options)]
+                 ],'values'=>$this->libreRows($options,true)]
             ];
         } else {
             $actions[]=['type'=>'Button','caption'=>'Jetzt aktualisieren','onClick'=>'IPS_RequestAction($id, "ManualUpdate", 0);'];
@@ -190,16 +259,13 @@ class HWMonitor extends IPSModuleStrict
     {
         $mode=$this->ReadPropertyString('Mode');
         if ($mode!=='libre') { return $this->updateSystem($mode); }
-        $selected=array_filter($this->loadSelectedRows(),static fn($row)=>$row['active'] && $row['uid']!=='');
-        if (!$selected && time()-(int)$this->GetBuffer('LibreLoaded')<3600) {
-            return $this->publish([], 'Sensoren auswählen');
-        }
         try {
             $data=$this->getData();
         } catch (Throwable $e) {
             $this->SendDebug('Libre',$e->getMessage(),0);
             return $this->publish([],$e->getMessage());
         }
+        $selected=array_filter($this->libreRows($this->buildOptions($data)),static fn($row)=>$row['active'] || $row['tile']);
         if (!$selected) { return $this->publish([], 'Sensoren auswählen'); }
         $points=[];
         $this->collectSensors($data,[],$points);
@@ -223,9 +289,16 @@ class HWMonitor extends IPSModuleStrict
             $current=$unit==='%' && $number!==null ? $number : (string)($raw ?? '—');
             $style=$row['style'] ?: ($unit==='%' ? 'bar' : 'value');
             $upper=$this->parseNumberWithUnit($point['Max'] ?? null);
-            $cards[]=[$label,$current,'Min '.($point['Min'] ?? '—').' · Max '.($point['Max'] ?? '—'),
-                $style,$number,$unit ?? '',$this->identFor($pos,'Value'),'libre:'.$uid,null,$upper];
-            if ($point===null) { continue; }
+            if ($row['tile']) {
+                $detail=isset($point['Min'],$point['Max']) ? 'Min '.$point['Min'].' · Max '.$point['Max'] : '';
+                $card=[$label,$current,$detail,$style,$number,$unit ?? '',$this->identFor($pos,'Value'),'libre:'.$uid,null,$upper];
+                if (isset($row['group'])) {
+                    $card[10]=$row['group'];
+                    $card[10][2]=$this->sensorName($row,$row['group'][2]);
+                }
+                $cards[]=$card;
+            }
+            if (!$row['active'] || $point===null) { continue; }
 
             $ident=$this->identFor($pos,'Value');
             if (!@IPS_GetObjectIDByIdent($ident,$this->InstanceID)) {
@@ -268,7 +341,6 @@ class HWMonitor extends IPSModuleStrict
             throw new Exception("Ungültiges JSON von {$url}");
         }
         $this->rememberLibre($data);
-        $this->SetBuffer('LibreLoaded',(string)time());
         return $data;
     }
 
@@ -361,6 +433,7 @@ class HWMonitor extends IPSModuleStrict
                 'alias'   => (string)($r['alias'] ?? ''),
                 'style'   => (string)($r['style'] ?? ''),
                 'active'  => (bool)($r['active'] ?? false),
+                'tile'    => isset($r['tile']) ? (bool)$r['tile'] : null,
                 'pos'     => (int)($r['pos'] ?? 0),
                 'uid'     => (string)($r['uid'] ?? ''),
                 'caption' => (string)($r['caption'] ?? ''),
@@ -441,7 +514,13 @@ class HWMonitor extends IPSModuleStrict
     {
         $out = [];
         $this->walkForOptions($data, [], $out);
-        usort($out, fn($a,$b) => strcmp($a['caption'], $b['caption']));
+        if ($out && !array_filter($out,static fn($item)=>$item['defaultTile'])) {
+            // Unknown hardware: show the first reading with a value.
+            foreach ($out as $i=>$item) {
+                if ($this->parseNumberWithUnit($item['reading'])!==null) { $out[$i]['defaultTile']=true; break; }
+            }
+        }
+        usort($out,static fn($a,$b)=>($a['rank']<=>$b['rank']) ?: strnatcasecmp($a['caption'],$b['caption']));
         return $out;
     }
 
@@ -468,7 +547,7 @@ class HWMonitor extends IPSModuleStrict
                 'caption' => $caption,
                 'type'    => $type,
                 'reading' => (string)($node['Value'] ?? '—')
-            ];
+            ] + $this->libreDisplay($uid,$parts,$type,(string)($node['Value'] ?? '—'));
         }
 
         if (!empty($node['Children']) && is_array($node['Children'])) {
