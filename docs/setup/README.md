@@ -2,6 +2,8 @@
 
 Den Symcon-Server lokal per PHP auslesen. Für Libre den Webserver einschalten. Für Glances im Konfigurator **Installation und Downloads** öffnen und das Skript auf dem Ziel starten. [Downloads und Startbefehle](../../README.md#glances-installieren).
 
+Auf Ubuntu verwendet das Skript für Python die Datei `ubuntu.sources` oder die klassische `sources.list` mit Ubuntu-Archiv, sofern vorhanden. Separate PPAs bleiben dabei außen vor. Die Paketquellen werden nicht verändert.
+
 Alle vier Skripte fragen vor der Installation von Python oder fehlenden Python-Paketen des Betriebssystems nach. **J** oder **Ja** erlaubt die Installation. **Enter** oder **Nein** beendet das Setup. Ist Python mit venv bereits vorhanden, installiert das Skript Glances direkt in einer eigenen Umgebung.
 
 - Windows x64 verwendet Python 3.11 bis 3.14 aus dem Programme-Ordner für alle Benutzer. Bei Bedarf lädt das Skript [Python 3.14.11](https://www.python.org/downloads/release/python-31411/) direkt von python.org, prüft SHA-256 und die Herausgebersignatur und installiert es ohne WinGet. Bei „nicht digital signiert“ die Datei prüfen und ggf. unter **Eigenschaften → Zulassen** freigeben. Autostart über die Aufgabe **HWMonitor-Glances** mit dem lokalen Dienstkonto. Die Firewallregel gilt für private und Domänennetze.

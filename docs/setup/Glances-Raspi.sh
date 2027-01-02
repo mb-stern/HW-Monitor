@@ -21,8 +21,25 @@ confirm_python() {
 }
 if ! "$python" -I -c 'import sys, venv, ensurepip; sys.exit(sys.version_info < (3,11))' 2>/dev/null; then
     confirm_python 'Python oder venv fehlt. Python 3 samt venv und Build-Paketen per APT installieren?'
-    apt-get update
-    apt-get install -y python3 python3-venv python3-dev build-essential
+    # Keep unrelated PPAs out of both APT calls. Preserve their cached indexes.
+    glances_apt() {
+        local sources=''
+        if grep -qx 'ID=ubuntu' /etc/os-release; then
+            if [ -s /etc/apt/sources.list.d/ubuntu.sources ]; then
+                sources=/etc/apt/sources.list.d/ubuntu.sources
+            elif grep -Eq '^[[:space:]]*deb[[:space:]].*[/ .]archive\.ubuntu\.com/ubuntu' /etc/apt/sources.list 2>/dev/null; then
+                sources=/etc/apt/sources.list
+            fi
+        fi
+        if [ -n "$sources" ]; then
+            apt-get -o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- \
+                -o APT::Get::List-Cleanup=false "$@"
+        else
+            apt-get "$@"
+        fi
+    }
+    glances_apt update
+    glances_apt install --no-remove -y python3 python3-venv python3-dev build-essential
 fi
 "$python" - "$peer" <<'PY'
 import ipaddress, sys

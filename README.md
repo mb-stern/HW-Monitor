@@ -1,6 +1,6 @@
 # HW Monitor 3.0 für IP-Symcon
 
-**Entwicklungsstand · Build 31 · Branch `development` · IP-Symcon ab 8.1**
+**Entwicklungsstand · Build 36 · Branch `development` · IP-Symcon ab 8.1**
 
 Wie stark ist der Symcon-Server ausgelastet? Wie viel Platz ist auf dem Datenlaufwerk frei? **Für diese Werte reicht die lokale Instanz.** Sie nutzt die in Symcon verfügbaren PHP- und Systemfunktionen. Auf dem Symcon-Server unter Windows oder Linux ist dafür keine zusätzliche Software erforderlich.
 
