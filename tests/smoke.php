@@ -417,3 +417,23 @@ $g->api[5]['system']=['os_name'=>'Windows'];
 $g->api[5]['diskio']['data']=[['disk_name'=>'PhysicalDrive3','read_bytes'=>1024]];
 assert($g->Update() && str_contains($g->tile,'PhysicalDrive3'));
 echo "Linux, Raspberry Pi and Windows storage defaults OK\n";
+
+$g->api[5]['cpu']=['total'=>20,'user'=>12,'system'=>8,'idle'=>80,'iowait'=>0];
+$g->api[5]['mem']=['percent'=>25,'total'=>4000,'used'=>1000,'available'=>3000,'free'=>2000,'cached'=>1000];
+assert($g->Update() && str_contains($g->tile,'I/O-Wartezeit') && str_contains($g->tile,'Cache'));
+$g->api[5]['system']=['hr_name'=>'Debian GNU/Linux 13'];
+assert($g->Update());
+$rows=orderedList($g,'GlancesSensors');
+foreach (['CPU · ','RAM · '] as $prefix) {
+    assert(count(array_filter($rows,fn($r)=>$r['tile'] && str_starts_with($r['label'],$prefix)))===4);
+}
+$byName=array_column($rows,null,'label');
+foreach (['CPU · I/O-Wartezeit','RAM · Cache','RAM · Frei'] as $label) {
+    assert(!$byName[$label]['tile']);
+}
+assert($byName['RAM · Verfügbar']['tile']);
+$g->props['GlancesSensors']=json_encode([array_replace($byName['RAM · Cache'],['tile'=>true])]);
+assert($g->Update() && str_contains($g->tile,'Cache'));
+unset($g->api[5]['mem']['available']);
+assert($g->Update() && array_column(orderedList($g,'GlancesSensors'),null,'label')['RAM · Frei']['tile']);
+echo "Compact Linux CPU and RAM OK\n";

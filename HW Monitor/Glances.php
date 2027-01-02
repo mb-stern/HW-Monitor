@@ -58,6 +58,16 @@ trait HWGlances
             $rows=$data[$plugin]['data'] ?? $data[$plugin] ?? [];
             return is_array($rows) ? array_filter($rows,'is_array') : [];
         };
+        // Detect the monitored host, independent of the OS running Symcon.
+        $os=($data['system']['os_name'] ?? '').' '.($data['system']['hr_name'] ?? '');
+        $linux=stripos($os,'linux')!==false || !empty($data['system']['linux_distro']);
+        $disks=$items('diskio');
+        foreach ($disks as $disk) {
+            if (preg_match('~^(?:/dev/)?(?:loop\d+|mmcblk\d+(?:p\d+)?|zram\d+)$~D',$disk['disk_name'] ?? '')) {
+                $linux=true;
+            }
+        }
+        if (preg_match('/Windows|Darwin|macOS/i',$os)) { $linux=false; }
         $add('CPU','CPU · Auslastung',$data['cpu']['total'],'%');
         $add('RAM','RAM · Belegt',$data['mem']['percent'],'%');
         $up=$data['uptime']['seconds'] ?? $data['uptime'] ?? null;
@@ -70,7 +80,7 @@ trait HWGlances
             if (is_string($value) && $value!=='') { $out['GL_'.$key]=compact('name','value')+['unit'=>'','group'=>['system','System',$name]]; }
         }
         foreach (['user'=>'Benutzer','system'=>'System','iowait'=>'I/O-Wartezeit','idle'=>'Leerlauf'] as $k=>$label) {
-            $add('cpu/'.$k,'CPU · '.$label,$data['cpu'][$k] ?? null,'%');
+            $add('cpu/'.$k,'CPU · '.$label,$data['cpu'][$k] ?? null,'%',1,!$linux || $k!=='iowait');
         }
         foreach ($items('percpu') as $i=>$core) {
             $id=$core['cpu_number'] ?? $i;
@@ -80,9 +90,10 @@ trait HWGlances
             $add('load/'.$k,'Last · '.$min.' min',$data['load'][$k] ?? null);
         }
         $add('processcount','Prozesse',$data['processcount']['total'] ?? null);
-        $space=static function(string $id,string $label,array $values,bool $defaultTile=true) use ($add): void {
+        $space=static function(string $id,string $label,array $values,bool $defaultTile=true) use ($add,$linux): void {
             foreach (['total'=>'Gesamt','size'=>'Gesamt','used'=>'Belegt','available'=>'Verfügbar','free'=>'Frei','cached'=>'Cache'] as $k=>$name) {
-                $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824,$defaultTile);
+                $hidden=$linux && $id==='mem' && ($k==='cached' || ($k==='free' && is_numeric($values['available'] ?? null)));
+                $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824,$defaultTile && !$hidden);
             }
         };
         $space('mem','RAM',$data['mem']);
@@ -90,16 +101,6 @@ trait HWGlances
             $space('swap','Swap',$data['memswap']);
             $add('swap/percent','Swap · Belegt',$data['memswap']['percent'] ?? null,'%');
         }
-        // Detect the monitored host, independent of the OS running Symcon.
-        $os=($data['system']['os_name'] ?? '').' '.($data['system']['hr_name'] ?? '');
-        $linux=stripos($os,'linux')!==false || !empty($data['system']['linux_distro']);
-        $disks=$items('diskio');
-        foreach ($disks as $disk) {
-            if (preg_match('~^(?:/dev/)?(?:loop\d+|mmcblk\d+(?:p\d+)?|zram\d+)$~D',$disk['disk_name'] ?? '')) {
-                $linux=true;
-            }
-        }
-        if (preg_match('/Windows|Darwin|macOS/i',$os)) { $linux=false; }
         foreach ($items('fs') as $fs) {
             $mount=$fs['mnt_point'] ?? $fs['device_name'] ?? '';
             if (!is_string($mount) || $mount==='') { continue; }
