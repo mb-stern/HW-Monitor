@@ -17,6 +17,19 @@ Auf dem Symcon-Rechner `http://<IP>:8085/data.json` öffnen und die Liste mit de
 
 Das optionale [Windows-Diagnoseskript](docs/Check-LibreDisks.ps1) lokal auf dem Rechner mit Libre ausführen. Es vergleicht Partitionen, Datenträger, Speichercontroller und die lokale Libre-Ausgabe. Es ändert keine Einstellungen. Bei abweichendem Port `-Port 8086` angeben.
 
+### HPE Smart Array S100i und Libre Hardware Monitor
+
+Auf einem **HPE ProLiant DL20 Gen10 mit Smart Array S100i SR Gen10** fehlten unter Libre Hardware Monitor 0.9.6 alle drei logischen RAID-Volumes bereits in `/data.json`. Nach dem Wechsel zurück auf [Version 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) waren sie wieder sichtbar.
+
+| Libre-Version | Erkannte Datenträger | Laufwerkssensoren im Modul |
+|---|---|---:|
+| 0.9.6 | NVMe-SSD und USB-Festplatte | 30 |
+| 0.9.4 | Dieselben beiden Geräte und drei HPE-RAID-Volumes | 35 |
+
+Mit 0.9.4 lieferte Libre für alle drei RAID-Volumes die Speicherbelegung. Bei den RAID-Volumes und der USB-Festplatte zeigten die Aktivitäts- und Übertragungswerte jedoch einen Strich. Ein Strich bedeutet, dass kein Messwert vorliegt.
+
+Der Vergleich deutet auf ein Kompatibilitätsproblem mit dieser Controller-Konfiguration hin. Wer denselben Fehler beobachtet, kann 0.9.4 in einem separaten Ordner testen. Vor dem Vergleich Libre vollständig beenden und jeweils nur eine Version starten.
+
 ## Dieser Symcon-Server · Windows und Linux
 
 Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen.
