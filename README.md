@@ -72,7 +72,9 @@ Die Spalte **Wert** ist eine Momentaufnahme beim Öffnen des Formulars. Nach ein
 
 Die Netzwerkdatenrate ergibt sich aus zwei aufeinanderfolgenden Zählerständen. Nach Neustart oder Zählerrücksetzung erscheint vorübergehend ein Strich. Ausgefallene Sensoren werden nicht durch erfundene Nullwerte ersetzt.
 
-**Umstellung ab Build 5:** CPU, RAM, Systemlaufwerk und Laufzeit sind voreingestellt. Die lokale Variable `Uptime` enthält ab jetzt Sekunden seit dem Start des Symcon-Dienstes (`IPS_GetKernelStartTime`). Bei älteren Archivdaten und eigenen Automationen den Wechsel von Rechner- auf Dienstlaufzeit beachten. Derselbe Rechner kann parallel über mehrere Instanzen mit unterschiedlichen Quellen abgefragt werden.
+**Ab Build 25** zeigt die lokale Kachel standardmäßig alle verfügbaren Messwerte, gruppiert nach Komponente, Laufwerk und Netzwerkadapter. Neue Variablen entstehen nur durch Auswahl. Gespeicherte Häkchen bleiben erhalten. Bei bisher automatisch angelegten, ungespeicherten Variablen **Variable** aktivieren, damit sie weiter aktualisiert werden.
+
+Die lokale Variable `Uptime` enthält seit Build 5 Sekunden seit dem Start des Symcon-Dienstes (`IPS_GetKernelStartTime`). Bei älteren Archivdaten und eigenen Automationen den Wechsel von Rechner- auf Dienstlaufzeit beachten. Derselbe Rechner kann parallel über mehrere Instanzen mit unterschiedlichen Quellen abgefragt werden.
 
 ## Libre Hardware Monitor und HTML-SDK
 

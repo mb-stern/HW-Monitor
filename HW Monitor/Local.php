@@ -127,7 +127,38 @@ trait HWLocal
             $add('Architecture','Systemarchitektur',php_uname('m'));
             $add('OSRelease','Betriebssystem · Kernel',php_uname('r'));
         }
+        foreach ($out as $id=>$metric) {
+            $out[$id]['group']=self::localGroup($id,$metric['name']);
+        }
         return $out;
+    }
+
+    private static function localGroup(string $id,string $name): array
+    {
+        $pos=strrpos($name,' · ');
+        $title=$pos===false ? $name : substr($name,0,$pos);
+        $short=$pos===false ? $name : ucfirst(substr($name,$pos+strlen(' · ')));
+        if (preg_match('/^Net[0-9a-f]{16}/',$id,$adapter)) {
+            return [$adapter[0],'Netzwerk · '.$title,$short];
+        }
+        if (preg_match('/^Core[0-9]+$/',$id)) { return ['cores','CPU-Kerne',$short]; }
+        if (preg_match('/^(RAM|PageFile|Virtual|Disk|Volume|KernelDisk)/',$id)) {
+            return ['capacity',$title,$pos===false ? 'Belegung' : $short];
+        }
+        return match ($id) {
+            'CPU'=>['cpu','CPU','Auslastung'],
+            'CpuAverage','CoreCount'=>['cpu','CPU',$short],
+            'KernelAvailable'=>['capacity','Symcon-Datenlaufwerk','Verfügbar'],
+            'Uptime'=>['symcon','Symcon','Laufzeit'],
+            'KernelStart','KernelVersion'=>['symcon','Symcon',$short],
+            'PhpVersion'=>['symcon','Symcon','PHP-Version'],
+            'OSRelease'=>['system','System','Kernel'],
+            default=>match ($title) {
+                'Akku'=>['battery','Akku',$short],
+                'Symcon'=>['process','Symcon-Prozess',$short],
+                default=>['system','System',$short]
+            }
+        };
     }
 
     private function localSelection(array $metrics,string $property='LocalSensors'): array
@@ -137,9 +168,9 @@ trait HWLocal
         foreach ($rows as $r) {
             if (isset($r['ident'])) { $saved[$r['ident']]=$r; }
         }
-        $glances=$property==='GlancesSensors';
+        $grouped=in_array($property,['LocalSensors','GlancesSensors'],true);
         $defaults=self::DEFAULT_LOCAL;
-        if ($glances) {
+        if ($grouped) {
             $defaults=[];
             $cores=[];
             foreach ($metrics as $id=>$metric) {
@@ -154,7 +185,7 @@ trait HWLocal
             $default=in_array($id,self::DEFAULT_LOCAL,true);
             $r=$saved[$id] ?? [];
             $m=$metrics[$id] ?? null;
-            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? (!$glances && $default)),'tile'=>(bool)($r['tile'] ?? ($glances || $default)),
+            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? (!$grouped && $default)),'tile'=>(bool)($r['tile'] ?? ($grouped || $default)),
                 'alias'=>(string)($r['alias'] ?? ''),
                 'style'=>$r['style'] ?? (($m['unit'] ?? '')==='%' ? 'bar' : 'value'),
                 'label'=>$m['name'] ?? $r['label'] ?? $id,
@@ -192,7 +223,7 @@ trait HWLocal
             ['type'=>'CheckBox','name'=>'IncludeOverview','caption'=>'In Gesamtübersicht anzeigen'],
             ['type'=>'NumberSpinner','name'=>'UpdateInterval','caption'=>'Updateintervall (Sek.)','minimum'=>0],
             $this->periodField(),
-            ['type'=>'Label','caption'=>'Lokale Abfrage mit PHP. Variable und Anzeige in der Kachel getrennt wählen. Werte in der Liste gelten beim Öffnen.'],
+            ['type'=>'Label','caption'=>'Lokale PHP-Messung · Alle Werte in der Kachel voreingestellt. Variablen nur nach Auswahl.'],
             ['type'=>'List','name'=>'LocalSensors','caption'=>'Lokale Sensoren','rowCount'=>16,
                 'add'=>false,'delete'=>false,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'values'=>$this->localSelection($metrics),
                 'columns'=>$this->metricColumns()],
@@ -201,12 +232,19 @@ trait HWLocal
         JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
     }
 
+    private function updateExistingAvailability(bool $available): void
+    {
+        // Keep the status variable of older installations up to date.
+        if (@IPS_GetObjectIDByIdent('Available',$this->InstanceID)>0) {
+            $this->SetValue('Available',$available);
+        }
+    }
+
     private function updateLocal(): bool
     {
-        $this->RegisterVariableBoolean('Available','Messung erfolgreich','',0);
         try { $metrics=$this->localMetrics(true); }
         catch (Throwable $e) {
-            $this->SetValue('Available',false);
+            $this->updateExistingAvailability(false);
             $this->SendDebug('Lokal',$e->getMessage(),0);
             return $this->publish([],'Lokale Systemabfrage fehlgeschlagen');
         }
@@ -225,7 +263,14 @@ trait HWLocal
             $label=$this->sensorName($row,$row['label']);
             if ($m===null || $m['value']===null) {
                 if ($m===null) { $missing[]=$row['label']; }
-                if ($row['tile']) { $cards[]=[$label,'—']; }
+                if ($row['tile']) {
+                    $card=[$label,'—'];
+                    if (isset($m['group'])) {
+                        $card[10]=$m['group'];
+                        $card[10][2]=$this->sensorName($row,$m['group'][2]);
+                    }
+                    $cards[]=$card;
+                }
                 continue;
             }
             $count++;
@@ -253,8 +298,8 @@ trait HWLocal
         }
         $error=$missing ? 'Nicht verfügbar: '.implode(', ',array_slice($missing,0,3)) : '';
         if (!$count && !$error) { $error=$cards ? 'Warte auf zweite Messung' : 'Keine Sensoren gewählt'; }
-        if ($source==='glances') { $this->glancesAvailability($error===''); }
-        else { $this->SetValue('Available',$error===''); }
+        if ($source==='ssh') { $this->SetValue('Available',$error===''); }
+        else { $this->updateExistingAvailability($error===''); }
         return $this->publish($cards,$error);
     }
 }

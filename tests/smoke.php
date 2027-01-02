@@ -61,7 +61,16 @@ assert(!isset(array_column($form['elements'],null,'name')['Mode']));
 $list=array_column($form['elements'],null,'name')['LocalSensors']['values'];
 assert(count($list)>25);
 assert($m->Update());
-assert($m->values['CPU']===35.0 && $m->values['RAM']===75.0 && $m->values['Uptime']===3661);
+assert($m->values===[] && $m->registered===[]);
+assert(!in_array(true,array_column($list,'variable'),true) && !in_array(false,array_column($list,'tile'),true));
+$all=json_decode($m->Snapshot(),true)['metrics'];
+assert(count($all)===count($list));
+assert(substr_count($m->tile,'<h3>Arbeitsspeicher</h3>')===1 && substr_count($m->tile,'<h3>CPU-Kerne</h3>')===1);
+assert(substr_count($m->tile,'<h3>Netzwerk · 10.0.1.7</h3>')===1 && str_contains($m->tile,'Empfang'));
+assert(str_contains($m->tile,'35,0 %') && str_contains($m->tile,'75,0 %') && str_contains($m->tile,'01:01:01'));
+foreach (['--accent-color','--content-color','--card-color','--chart-color','--font-size','--margin-top','--margin-side','--margin-bottom'] as $css) {
+    assert(str_contains($m->GetVisualizationTile(),$css));
+}
 assert(!isset($m->values['Core0']));
 $probe=new ReflectionMethod($m,'localMetrics');
 assert($probe->invoke($m,false,'C:/')['Disk']['value']===75.0);
@@ -80,7 +89,8 @@ foreach ($list as &$item) {
 unset($item);
 $m->props['LocalSensors']=json_encode($list);
 assert($m->Update());
-assert($m->values['Core0']===15.0 && !isset($m->values['BatteryLevel']));
+assert($m->values===['Core0'=>15.0]);
+assert(substr_count($m->tile,'<article')===1);
 assert(str_contains($m->tile,'Akku') && !str_contains($m->tile,'Symcon-Laufzeit'));
 $m->props['Mode']='libre';
 $m->buffers['LibreLoaded']=(string)time();

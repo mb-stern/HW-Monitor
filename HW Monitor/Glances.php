@@ -16,18 +16,10 @@ trait HWGlances
             $this->SetBuffer('GlancesReadings',json_encode($metrics,JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         } catch (Throwable $e) {
             $this->SetBuffer('GlancesReadings','');
-            $this->glancesAvailability(false);
+            $this->updateExistingAvailability(false);
             return $this->publish([],$e instanceof RuntimeException ? $e->getMessage() : 'Glances-Daten ungültig');
         }
         return $this->publishSelection($metrics,$this->localSelection($metrics,'GlancesSensors'),'glances');
-    }
-
-    private function glancesAvailability(bool $available): void
-    {
-        // Keep the status variable of older installations up to date.
-        if (@IPS_GetObjectIDByIdent('Available',$this->InstanceID)>0) {
-            $this->SetValue('Available',$available);
-        }
     }
 
     private static function glancesGroup(string $key,string $name,string $unit): array
