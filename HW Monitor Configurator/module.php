@@ -12,6 +12,15 @@ class HWMonitorConfigurator extends IPSModuleStrict
     private const MODULE = '{67F415E2-C650-3C07-EEFD-CA67F8313B88}';
     private const LABELS = ['local'=>'Lokal', 'overview'=>'Übersicht', 'libre'=>'Libre', 'glances'=>'Glances'];
 
+    private static function computerName(string $host,string $mode): string
+    {
+        $host=trim($host);
+        if (strtoupper($host)===$host || strtolower($host)===$host) {
+            $host=ucfirst(strtolower($host));
+        }
+        return $host.' · '.self::LABELS[$mode];
+    }
+
     public function Create(): void
     {
         parent::Create();
@@ -126,7 +135,7 @@ class HWMonitorConfigurator extends IPSModuleStrict
             $computers[] = $row($name,$cfg,$id,$this->status($id,(int)($config['UpdateInterval'] ?? 0)),$custom);
         }
         if (!$local && !$incomplete) {
-            array_unshift($computers,$row('Symcon-Server',['Mode'=>'local'],0,'Lokal verfügbar'));
+            array_unshift($computers,$row(self::computerName(gethostname() ?: 'Symcon-Server','local'),['Mode'=>'local'],0,'Lokal verfügbar'));
         }
         if (!$overview && !$incomplete) {
             $overview[] = $row('Alle Rechner',['Mode'=>'overview'],0,'Erstellen');

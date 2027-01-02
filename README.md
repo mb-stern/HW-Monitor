@@ -12,11 +12,13 @@ Der **HW Monitor Konfigurator** zeigt den Symcon-Server und erreichbare Libre- u
 
 ### Raspberry Pi mit Symcon testen
 
-Auf dem Pi die lokale Instanz **Symcon-Server** verwenden. Der optionale [PHP-Test für die Symcon-Konsole](docs/Check-RaspberryPi.php) prüft zusätzlich, ob Temperatur, angeforderter CPU-Takt und Systemlaufzeit lesbar sind. Dazu den Inhalt in ein neues PHP-Skript auf dem Testsystem kopieren und einmal ausführen. Der Test legt keine Variablen an. Er fragt auch einen eventuell bereits laufenden lokalen Libre-Webserver auf Port 8085 ab. Eine fehlende Antwort ist für die lokale Messung unkritisch.
+Auf dem Pi die lokale Instanz **Rechnername · Lokal** verwenden. Der optionale [PHP-Test für die Symcon-Konsole](docs/Check-RaspberryPi.php) prüft zusätzlich, ob Temperatur, angeforderter CPU-Takt und Systemlaufzeit lesbar sind. Dazu den Inhalt in ein neues PHP-Skript auf dem Testsystem kopieren und einmal ausführen. Der Test legt keine Variablen an. Er fragt auch einen eventuell bereits laufenden lokalen Libre-Webserver auf Port 8085 ab. Eine fehlende Antwort ist für die lokale Messung unkritisch.
 
 ## Schnellstart
 
-1. **Symcon-Server** in der Liste auswählen und **Erstellen** anklicken. Eine vorhandene Instanz bleibt erhalten. Lokal funktioniert die Messung unter Windows und Linux.
+Neue Instanzen heißen **Rechnername · Quelle**, beispielsweise **Server · Lokal**, **Server · Glances** und **Server · Libre**. Bestehende Namen bleiben beim Update erhalten.
+
+1. **Rechnername · Lokal** in der Liste auswählen und **Erstellen** anklicken. Eine vorhandene Instanz bleibt erhalten. Lokal funktioniert die Messung unter Windows und Linux.
 2. Bei einem bestehenden Libre-System unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
 3. Für Glances unter **Installation und Downloads** das passende Skript auf dem Ziel ausführen. Als einzige Netzwerkangabe die private IPv4-Adresse des Symcon-Servers eingeben. Den Konfigurator anschließend erneut öffnen.
 4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und bei Bedarf die Sensorauswahl anpassen. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
@@ -54,7 +56,7 @@ Bei RAID-Controllern kann die Erkennung je nach Libre-Version variieren. Ein Str
 
 ## Dieser Symcon-Server · Windows und Linux
 
-Im Konfigurator **Symcon-Server** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen.
+Im Konfigurator **Rechnername · Lokal** auswählen und erstellen. Gibt es die lokale Instanz bereits, genügt das Update. Die Messung nutzt ausschließlich Symcon- und PHP-Funktionen.
 
 In der Instanz unter **Lokale Sensoren** je Zeile getrennt auswählen:
 

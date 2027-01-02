@@ -100,7 +100,7 @@ trait HWDiscovery
                 $port=61208;
             }
             $found[$source][$ip.':'.$port]=['host'=>$ip,'port'=>$port,
-                'name'=>(is_string($name) && trim($name)!=='' ? trim($name) : $ip).' · '.self::LABELS[$source],
+                'name'=>self::computerName(is_string($name) && trim($name)!=='' ? $name : $ip,$source),
                 'version'=>is_string($version) && preg_match('/^v?\d+\.\d+\.\d+(?:\.\d+)?$/iD',$version) ? $version : ''];
         }
         if ($retry) { $this->searchBatch($retry,$found); }

@@ -91,7 +91,7 @@ trait HWInventory
                 if ($glances) {
                     [, $data]=$this->glancesData($ip,$port,min(2.0,$remaining));
                     $name=$data['system']['hostname'] ?? '';
-                    $found[]=['host'=>$ip,'port'=>$port,'name'=>(is_string($name) && trim($name)!=='' ? trim($name) : $ip).' · Glances','version'=>''];
+                    $found[]=['host'=>$ip,'port'=>$port,'name'=>self::computerName(is_string($name) && trim($name)!=='' ? $name : $ip,'glances'),'version'=>''];
                     continue;
                 }
                 $body=$this->fetchLibre($ip,$port,min($remaining,$local?0.7:1.2));
@@ -103,7 +103,7 @@ trait HWInventory
                 }
                 $name=is_string($pc['Text'] ?? null) ? trim($pc['Text']) : '';
                 $version=$data['Version'] ?? '';
-                $found[]=['host'=>$ip,'port'=>$port,'name'=>($name!==''?$name:$ip).' · Libre',
+                $found[]=['host'=>$ip,'port'=>$port,'name'=>self::computerName($name!=='' ? $name : $ip,'libre'),
                     'version'=>is_string($version) && preg_match('/^v?\d+\.\d+\.\d+(?:\.\d+)?$/iD',$version)?$version:''];
                 if ($local) { $seenLocal[$port]=true; }
             } catch (Throwable $e) {
