@@ -205,7 +205,7 @@ trait HWLocal
             $default=in_array($id,self::DEFAULT_LOCAL,true);
             $r=$saved[$id] ?? [];
             $m=$metrics[$id] ?? null;
-            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? (!$grouped && $default)),'tile'=>(bool)($r['tile'] ?? ($grouped || $default)),
+            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? (!$grouped && $default)),'tile'=>(bool)($r['tile'] ?? $m['defaultTile'] ?? ($grouped || $default)),
                 'alias'=>(string)($r['alias'] ?? ''),
                 'style'=>$r['style'] ?? (($m['unit'] ?? '')==='%' ? 'bar' : 'value'),
                 'label'=>$m['name'] ?? $r['label'] ?? $id,

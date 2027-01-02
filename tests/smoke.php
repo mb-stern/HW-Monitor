@@ -391,3 +391,29 @@ $GLOBALS['testIDs']['Available']=99;
 $g->api=[];
 assert(!$g->Update() && !$g->values['Available'] && $g->buffers['GlancesReadings']==='');
 echo "Glances API 4/5 OK\n";
+
+$g->props['GlancesSensors']='[]';
+$g->api[5]=['cpu'=>['total'=>15],'mem'=>['percent'=>42],
+    'system'=>['hr_name'=>'Debian GNU/Linux 13 64bit / Linux 6.18.50+rpt-rpi-v8'],
+    'diskio'=>['data'=>array_map(fn($d)=>['disk_name'=>$d,'read_bytes'=>1024,'write_bytes'=>0],['loop0','loop7','mmcblk0','zram0','sda'])],
+    'fs'=>['data'=>array_map(fn($m)=>['mnt_point'=>$m,'size'=>1073741824,'percent'=>50,'device_name'=>$m==='/mnt/image'?'/dev/loop1':'/dev/mmcblk0p2'],
+        ['/','/boot/firmware','/var/lib/private/hwmonitor-glances','/var/tmp','/mnt/image','/mnt/data'])],
+    'network'=>['data'=>array_map(fn($n)=>['interface_name'=>$n,'bytes_recv'=>100,'is_up'=>$n!=='wlan0'],['lo','wlan0','eth0'])],
+    'sensors'=>['data'=>[['label'=>'cpu_thermal 0','value'=>42,'unit'=>'C']]]];
+assert($g->Update());
+$byName=array_column(orderedList($g,'GlancesSensors'),null,'label');
+foreach (['loop0 · Lesen','mmcblk0 · Schreiben','sda · Lesen','Laufwerk /boot/firmware · Gesamt',
+    'Laufwerk /var/tmp · Belegung','Laufwerk /mnt/image · Gesamt','lo · Empfang','wlan0 · Empfang'] as $label) {
+    assert($byName[$label]['tile']===false && $byName[$label]['variable']===false);
+}
+assert(!str_contains($g->tile,'Datenträger') && !str_contains($g->tile,'hwmonitor-glances'));
+foreach (['Laufwerk / · Belegung','Laufwerk /mnt/data · Gesamt','eth0 · Empfang','cpu_thermal 0'] as $label) {
+    assert($byName[$label]['tile']===true);
+}
+$g->props['GlancesSensors']=json_encode([array_replace($byName['mmcblk0 · Lesen'],['tile'=>true])]);
+assert($g->Update() && str_contains($g->tile,'mmcblk0') && !str_contains($g->tile,'Schreiben'));
+$g->props['GlancesSensors']='[]';
+$g->api[5]['system']=['os_name'=>'Windows'];
+$g->api[5]['diskio']['data']=[['disk_name'=>'PhysicalDrive3','read_bytes'=>1024]];
+assert($g->Update() && str_contains($g->tile,'PhysicalDrive3'));
+echo "Linux, Raspberry Pi and Windows storage defaults OK\n";

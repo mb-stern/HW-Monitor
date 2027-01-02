@@ -29,7 +29,7 @@ Für andere Ports oder Netze eine **HW Monitor**-Instanz direkt anlegen und dort
 
 ## Gemeinsame Darstellung
 
-Die lokale PHP-Kachel und Glances zeigen standardmäßig alle erfassten Werte. Libre startet mit einer kompakten Auswahl. Alle drei gruppieren die Werte nach Komponente, Laufwerk und Netzwerkadapter. Mit **Kachel** die Anzeige reduzieren oder erweitern. **Variable** legt nur für angehakte Werte eine Symcon-Variable an. Bestehende Auswahlen und eigene Namen bleiben erhalten.
+Die lokale PHP-Kachel und Glances unter Windows zeigen standardmäßig alle erfassten Werte. Libre startet mit einer kompakten Auswahl. Alle drei gruppieren die Werte nach Komponente, Laufwerk und Netzwerkadapter. Mit **Kachel** die Anzeige reduzieren oder erweitern. **Variable** legt nur für angehakte Werte eine Symcon-Variable an. Bestehende Auswahlen und eigene Namen bleiben erhalten.
 
 ## Glances installieren
 
@@ -42,7 +42,9 @@ Die lokale PHP-Kachel und Glances zeigen standardmäßig alle erfassten Werte. L
 
 Fehlt Python, fragt das Skript vor der Installation nach. **J** bestätigt, **Enter** bricht ab. Die Einrichtung dauert einige Minuten. Windows startet Glances per Aufgabenplanung, Linux und Raspberry Pi per systemd, macOS bei Benutzeranmeldung. [Voraussetzungen, Autostart und Zugriff](docs/setup/README.md).
 
-Neue Glances-Kacheln zeigen alle vom Modul erfassten Messwerte. Zusammengehörige Werte stehen in einem gemeinsamen Feld, etwa Belegung, Größe und freier Speicher je Laufwerk. Die erste sichtbare Zeile einer Gruppe legt deren Position fest. **Variable** nur für gewünschte Werte aktivieren und übernehmen. **Kachel** steuert die Anzeige unabhängig davon. Gespeicherte Auswahlen bleiben erhalten. Reihenfolge, Anzeigename, Balken, Gauge und Verlauf funktionieren wie bei lokalen Sensoren. Verfügbar sind je nach System CPU und Kerne, RAM, Swap, Laufzeit, Dateisysteme, Datenträger- und Netzwerkverkehr sowie Temperaturen, Lüfter und Akku. Die Laufzeit gilt für das Betriebssystem. Ein Dateisystem ist kein physisches Laufwerk. Glances kann nur Sensoren des jeweiligen Betriebssystems melden.
+**Linux und Raspberry Pi** zeigen in der Glances-Kachel standardmäßig die Belegung von `/` und regulären Datenlaufwerken. Loop-Geräte, Boot- und Glances-Dienstpfade, `/var/tmp`, Lese- und Schreibraten der Datenträger sowie `lo` und als inaktiv gemeldete Netzwerkschnittstellen sind ab Build 31 abgewählt. Unter **Glances-Sensoren → Kachel** lassen sie sich einzeln einblenden. Eine bereits gespeicherte Auswahl hat Vorrang.
+
+Unter Windows bleiben alle erfassten Glances-Werte voreingestellt. Zusammengehörige Werte stehen in einem gemeinsamen Feld, etwa Belegung, Größe und freier Speicher je Laufwerk. Die erste sichtbare Zeile einer Gruppe legt deren Position fest. **Variable** nur für gewünschte Werte aktivieren und übernehmen. **Kachel** steuert die Anzeige unabhängig davon. Gespeicherte Auswahlen bleiben erhalten. Reihenfolge, Anzeigename, Balken, Gauge und Verlauf funktionieren wie bei lokalen Sensoren. Verfügbar sind je nach System CPU und Kerne, RAM, Swap, Laufzeit, Dateisysteme, Datenträger- und Netzwerkverkehr sowie Temperaturen, Lüfter und Akku. Die Laufzeit gilt für das Betriebssystem. Ein Dateisystem ist kein physisches Laufwerk. Glances kann nur Sensoren des jeweiligen Betriebssystems melden.
 
 Bestehende [Glances-Webserver](https://glances.readthedocs.io/en/latest/api/restful.html) mit ungeschütztem JSON-Endpunkt `/api/5/all` oder `/api/4/all` können ohne Setup verwendet werden. Den Netzwerkzugriff auf den Symcon-Server begrenzen.
 

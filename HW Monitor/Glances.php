@@ -47,11 +47,11 @@ trait HWGlances
     private function glancesMetrics(array $data,int $api): array
     {
         $out=[];
-        $add=static function(string $key,string $name,mixed $raw,string $unit='',float $divisor=1) use (&$out): void {
+        $add=static function(string $key,string $name,mixed $raw,string $unit='',float $divisor=1,bool $defaultTile=true) use (&$out): void {
             if (!is_numeric($raw) || !is_finite((float)$raw) || $divisor<=0) { return; }
             $id=in_array($key,self::DEFAULT_LOCAL,true) ? $key : 'GL_'.substr(hash('sha256',$key),0,24);
             $value=$key==='Uptime' ? (int)$raw : round((float)$raw/$divisor,3);
-            $out[$id]=compact('name','value','unit')+['group'=>self::glancesGroup($key,$name,$unit)];
+            $out[$id]=compact('name','value','unit','defaultTile')+['group'=>self::glancesGroup($key,$name,$unit)];
         };
         // API 4 returns lists directly, API 5 wraps them in a data object.
         $items=static function(string $plugin) use ($data): array {
@@ -80,9 +80,9 @@ trait HWGlances
             $add('load/'.$k,'Last · '.$min.' min',$data['load'][$k] ?? null);
         }
         $add('processcount','Prozesse',$data['processcount']['total'] ?? null);
-        $space=static function(string $id,string $label,array $values) use ($add): void {
+        $space=static function(string $id,string $label,array $values,bool $defaultTile=true) use ($add): void {
             foreach (['total'=>'Gesamt','size'=>'Gesamt','used'=>'Belegt','available'=>'Verfügbar','free'=>'Frei','cached'=>'Cache'] as $k=>$name) {
-                $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824);
+                $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824,$defaultTile);
             }
         };
         $space('mem','RAM',$data['mem']);
@@ -90,25 +90,43 @@ trait HWGlances
             $space('swap','Swap',$data['memswap']);
             $add('swap/percent','Swap · Belegt',$data['memswap']['percent'] ?? null,'%');
         }
+        // Detect the monitored host, independent of the OS running Symcon.
+        $os=($data['system']['os_name'] ?? '').' '.($data['system']['hr_name'] ?? '');
+        $linux=stripos($os,'linux')!==false || !empty($data['system']['linux_distro']);
+        $disks=$items('diskio');
+        foreach ($disks as $disk) {
+            if (preg_match('~^(?:/dev/)?(?:loop\d+|mmcblk\d+(?:p\d+)?|zram\d+)$~D',$disk['disk_name'] ?? '')) {
+                $linux=true;
+            }
+        }
+        if (preg_match('/Windows|Darwin|macOS/i',$os)) { $linux=false; }
         foreach ($items('fs') as $fs) {
             $mount=$fs['mnt_point'] ?? $fs['device_name'] ?? '';
             if (!is_string($mount) || $mount==='') { continue; }
             $id='fs/'.$mount;
             $label='Laufwerk '.self::driveLabel($mount);
             $system=$mount==='/' || strtoupper(rtrim($mount,'\\/'))==='C:';
-            $add($system ? 'Disk' : $id.'/percent',$label.' · Belegung',$fs['percent'] ?? null,'%');
-            $space($id,$label,$fs);
+            $path=rtrim($mount,'/');
+            $loop=preg_match('~^(?:/dev/)?loop\d+(?:p\d+)?$~D',$fs['device_name'] ?? '')
+                || preg_match('~^(?:/dev/)?loop\d+(?:p\d+)?$~D',$path);
+            $internal=$linux && (in_array($path,['/boot','/boot/firmware','/boot/efi','/var/tmp',
+                '/var/lib/private/hwmonitor-glances','/var/lib/hwmonitor-glances'],true)
+                || str_starts_with($path,'/snap/') || str_starts_with($path,'/var/lib/snapd/snap/'));
+            $visible=$mount==='/' || (!$loop && !$internal);
+            $add($system ? 'Disk' : $id.'/percent',$label.' · Belegung',$fs['percent'] ?? null,'%',1,$visible);
+            $space($id,$label,$fs,$visible);
         }
         foreach (['diskio'=>'disk_name','network'=>'interface_name'] as $plugin=>$key) {
-            foreach ($items($plugin) as $row) {
+            foreach (($plugin==='diskio' ? $disks : $items($plugin)) as $row) {
                 $name=$row[$key] ?? '';
                 if (!is_string($name) || $name==='') { continue; }
                 $seconds=$api===5 ? 1 : (float)($row['time_since_update'] ?? 0);
                 $disk=$plugin==='diskio';
+                $visible=!$linux || (!$disk && $name!=='lo' && ($row['is_up'] ?? true));
                 $keys=$disk ? ['read_bytes','write_bytes'] : ($api===5 ? ['bytes_recv','bytes_sent'] : ['rx','tx']);
                 $labels=$disk ? ['Lesen','Schreiben'] : ['Empfang','Senden'];
                 foreach ($keys as $i=>$field) {
-                    $add("$plugin/$name/$i",$name.' · '.$labels[$i],$row[$field] ?? null,'KiB/s',1024*$seconds);
+                    $add("$plugin/$name/$i",$name.' · '.$labels[$i],$row[$field] ?? null,'KiB/s',1024*$seconds,$visible);
                 }
             }
         }
