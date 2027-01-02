@@ -87,7 +87,7 @@ main#hosts {padding:var(--margin-top,0px) var(--margin-side,0px) var(--margin-bo
 #hosts .bundle .bar .axis {display:none}
 #hosts .bundle .trend {grid-column:1/-1}
 #hosts .readings:has(> .bundle) {display:flex; flex-wrap:wrap}
-#hosts .bundle {flex:1 1 15em}
+#hosts .bundle {flex:1 1 var(--bundle-width,15em)}
 #hosts .cores {flex-basis:100%}
 #hosts .cores .bundle-items {grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr)); gap:.85em 1.2em}
 </style>
@@ -95,11 +95,52 @@ main#hosts {padding:var(--margin-top,0px) var(--margin-side,0px) var(--margin-bo
 <body>
 <main id="hosts" aria-live="polite"><!--HOSTS--></main>
 <script>
+// Balance each consecutive set of cards without moving full-width CPU rows.
+function balanceReadings(list) {
+    const style = getComputedStyle(list);
+    if (style.display !== 'flex' || !list.clientWidth) return;
+    const gap = parseFloat(style.columnGap) || 0;
+    const width = parseFloat(style.width) || list.clientWidth;
+    const columns = Math.max(1, Math.floor((width + gap) / (15 * parseFloat(style.fontSize) + gap)));
+    const cards = [];
+    function distribute() {
+        const rows = Math.ceil(cards.length / columns);
+        let index = 0;
+        for (let left = rows; left > 0; left--) {
+            const count = Math.ceil((cards.length - index) / left);
+            // Flex-grow absorbs the subpixel allowance at row boundaries.
+            const basis = ((width + gap) / count - gap - 0.25) + 'px';
+            for (let i = 0; i < count; i++) {
+                cards[index++].style.setProperty('--bundle-width', basis);
+            }
+        }
+        cards.length = 0;
+    }
+    for (const item of list.children) {
+        if (item.matches('.bundle:not(.cores)')) cards.push(item);
+        else distribute();
+    }
+    distribute();
+}
+const layoutObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(entries => entries.forEach(entry => balanceReadings(entry.target)))
+    : null;
+function layoutTiles() {
+    layoutObserver?.disconnect();
+    document.querySelectorAll('#hosts .readings').forEach(list => {
+        balanceReadings(list);
+        layoutObserver?.observe(list);
+    });
+}
+if (!layoutObserver) window.addEventListener('resize', layoutTiles);
+layoutTiles();
+
 function handleMessage(html) {
     if (typeof html !== 'string') return;
     const root = document.getElementById('hosts');
     const scroll = document.scrollingElement?.scrollTop || 0;
     root.innerHTML = html;
+    layoutTiles();
     if (document.scrollingElement) document.scrollingElement.scrollTop = scroll;
 }
 </script>
