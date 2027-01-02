@@ -1,6 +1,14 @@
 # HW Monitor 3.0
 
-[Lokale Sensoren, Libre, Glances und Gesamtübersicht](../README.md)
+[Installation, unterstützte Systeme und Gesamtübersicht](../README.md)
+
+## Datenquelle wählen
+
+- **Lokal** liest den Symcon-Server unter Windows oder Linux einschließlich Raspberry Pi OS direkt über PHP und Symcon aus. Dafür ist keine Zusatzsoftware nötig.
+- **Glances** bindet Windows, Linux, Raspberry Pi OS und macOS über die REST-API 4 oder 5 ein. [Installationsskripte und Einrichtung](../README.md#glances-installieren)
+- **Libre Hardware Monitor** liefert unter Windows die vom Webserver bereitgestellten Hardware- und Sensorwerte.
+
+Unter **Kachel** die sichtbaren Werte auswählen. **Variable** nur für Messwerte aktivieren, die zusätzlich als Symcon-Variable benötigt werden. [Darstellung und Vollbild](../README.md#darstellung-und-vollbild)
 
 ## Libre Hardware Monitor einrichten
 
@@ -23,7 +31,7 @@ Die Instanz zeigt die von Libre gemeldete Version ohne Update-Empfehlung. Glance
 
 ## Versionen
 
-**Version 3.0 (development)**
+**Version 3.0 (development, Build 31)**
 
 * HTML-SDK für die Rechner und die Gesamtübersicht, lokale PHP-Messungen und Libre.
 * Quellenspezifische Formulare, parallele Quellen auf demselben Rechner und Glances-Unterstützung.
@@ -32,7 +40,7 @@ Die Instanz zeigt die von Libre gemeldete Version ohne Update-Empfehlung. Glance
 * Anpassungen zur Storekompatibilität.
 
 **Version 2.1 (02.01.2026)**
-* Umbau auf IPOSModuleStrict und hochsetzen der Kompatibilität auf 8.1.
+* Umbau auf IPSModuleStrict und hochsetzen der Kompatibilität auf 8.1.
 
 **Version 2.0 (20.10.2025)**
 * Komplette Überarbeitung mit Checkbox-basierter Auswahl. Achtung, beim Update werden bestehende Variablen gelöscht.
@@ -80,7 +88,7 @@ Die Instanz zeigt die von Libre gemeldete Version ohne Update-Empfehlung. Glance
 
 ---
 
-### 9. Lizenz
+## Lizenz
 
 Dieses Modul steht unter der **MIT-Lizenz**.  
 © 2025 Stefan Künzli  
