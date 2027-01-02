@@ -104,7 +104,7 @@ Ist Glances bereits eingerichtet, vom Symcon-Server aus `http://ZIEL-IP:61208/ap
 
 Glances liefert je nach System CPU und Kerne, RAM, Swap, Laufzeit, Dateisysteme, Datenträger- und Netzwerkverkehr sowie Temperaturen, Lüfter und Akku. Die Belegung bezieht sich auf Dateisysteme. Ein Dateisystem entspricht nicht zwingend einer physischen Festplatte.
 
-**Linux und Raspberry Pi** zeigen bei Glances für die CPU Auslastung, Benutzer, System und Leerlauf. Beim Arbeitsspeicher sind Belegung, Gesamt, Belegt und Verfügbar vorausgewählt. Fehlt Verfügbar, erscheint stattdessen Frei. I/O-Wartezeit und Cache bleiben wählbar.
+**Linux und Raspberry Pi** zeigen bei Glances für die CPU Auslastung, Benutzer, System und Leerlauf. Beim Arbeitsspeicher sind Belegung, Gesamt, Belegt, Verfügbar und Frei vorausgewählt. I/O-Wartezeit und Cache bleiben wählbar.
 
 Die Glances-Kachel zeigt unter Linux standardmäßig die Belegung von `/` und regulären Datenlaufwerken. Loop-Geräte, Boot- und Glances-Dienstpfade, `/var/tmp`, Lese- und Schreibraten der Datenträger sowie `lo` und als inaktiv gemeldete Netzwerkschnittstellen sind ab Build 31 abgewählt. Unter **Glances-Sensoren → Kachel** lassen sie sich einzeln einblenden. Eine bereits gespeicherte Auswahl hat Vorrang.
 

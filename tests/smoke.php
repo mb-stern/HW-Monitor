@@ -424,14 +424,14 @@ assert($g->Update() && str_contains($g->tile,'I/O-Wartezeit') && str_contains($g
 $g->api[5]['system']=['hr_name'=>'Debian GNU/Linux 13'];
 assert($g->Update());
 $rows=orderedList($g,'GlancesSensors');
-foreach (['CPU · ','RAM · '] as $prefix) {
-    assert(count(array_filter($rows,fn($r)=>$r['tile'] && str_starts_with($r['label'],$prefix)))===4);
+foreach (['CPU · '=>4,'RAM · '=>5] as $prefix=>$expected) {
+    assert(count(array_filter($rows,fn($r)=>$r['tile'] && str_starts_with($r['label'],$prefix)))===$expected);
 }
 $byName=array_column($rows,null,'label');
-foreach (['CPU · I/O-Wartezeit','RAM · Cache','RAM · Frei'] as $label) {
+foreach (['CPU · I/O-Wartezeit','RAM · Cache'] as $label) {
     assert(!$byName[$label]['tile']);
 }
-assert($byName['RAM · Verfügbar']['tile']);
+assert($byName['RAM · Verfügbar']['tile'] && $byName['RAM · Frei']['tile']);
 $g->props['GlancesSensors']=json_encode([array_replace($byName['RAM · Cache'],['tile'=>true])]);
 assert($g->Update() && str_contains($g->tile,'Cache'));
 unset($g->api[5]['mem']['available']);

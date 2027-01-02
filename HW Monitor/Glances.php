@@ -92,7 +92,7 @@ trait HWGlances
         $add('processcount','Prozesse',$data['processcount']['total'] ?? null);
         $space=static function(string $id,string $label,array $values,bool $defaultTile=true) use ($add,$linux): void {
             foreach (['total'=>'Gesamt','size'=>'Gesamt','used'=>'Belegt','available'=>'Verfügbar','free'=>'Frei','cached'=>'Cache'] as $k=>$name) {
-                $hidden=$linux && $id==='mem' && ($k==='cached' || ($k==='free' && is_numeric($values['available'] ?? null)));
+                $hidden=$linux && $id==='mem' && $k==='cached';
                 $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824,$defaultTile && !$hidden);
             }
         };
