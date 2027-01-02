@@ -8,7 +8,6 @@ trait HWGlances
 
     private function updateGlances(): bool
     {
-        $this->RegisterVariableBoolean('Available','Messung erfolgreich','',0);
         try {
             [$api,$data]=$this->glancesData(trim($this->ReadPropertyString('IPAddress')),
                 $this->ReadPropertyInteger('GlancesPort'),5,(int)$this->GetBuffer('GlancesAPI'));
@@ -17,10 +16,40 @@ trait HWGlances
             $this->SetBuffer('GlancesReadings',json_encode($metrics,JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         } catch (Throwable $e) {
             $this->SetBuffer('GlancesReadings','');
-            $this->SetValue('Available',false);
+            $this->glancesAvailability(false);
             return $this->publish([],$e instanceof RuntimeException ? $e->getMessage() : 'Glances-Daten ungültig');
         }
         return $this->publishSelection($metrics,$this->localSelection($metrics,'GlancesSensors'),'glances');
+    }
+
+    private function glancesAvailability(bool $available): void
+    {
+        // Keep the status variable of older installations up to date.
+        if (@IPS_GetObjectIDByIdent('Available',$this->InstanceID)>0) {
+            $this->SetValue('Available',$available);
+        }
+    }
+
+    private static function glancesGroup(string $key,string $name,string $unit): array
+    {
+        $kind=explode('/',$key,2)[0];
+        $pos=strrpos($name,' · ');
+        $title=$pos===false ? '' : substr($name,0,$pos);
+        $short=$pos===false ? $name : substr($name,$pos+strlen(' · '));
+        return match ($kind) {
+            'CPU','cpu'=>['cpu','CPU',$short],
+            'core'=>['cores','CPU-Kerne',$short],
+            'RAM','mem'=>['memory','Arbeitsspeicher',$key==='RAM' ? 'Belegung' : $short],
+            'swap'=>['memory','Swap',$unit==='%' ? 'Belegung' : $short],
+            'Disk','fs'=>['volume',$title,$short],
+            'diskio'=>['io','Datenträger · '.$title,$short],
+            'network'=>['network','Netzwerk · '.$title,$short],
+            'load'=>['load','Systemlast',$short],
+            'sensor'=>['sensor',match ($unit) {
+                '°C','°F'=>'Temperaturen','RPM','rpm'=>'Lüfter',default=>'Sensoren'
+            },$name],
+            default=>['system','System',$short]
+        };
     }
 
     private function glancesMetrics(array $data,int $api): array
@@ -30,7 +59,7 @@ trait HWGlances
             if (!is_numeric($raw) || !is_finite((float)$raw) || $divisor<=0) { return; }
             $id=in_array($key,self::DEFAULT_LOCAL,true) ? $key : 'GL_'.substr(hash('sha256',$key),0,24);
             $value=$key==='Uptime' ? (int)$raw : round((float)$raw/$divisor,3);
-            $out[$id]=compact('name','value','unit');
+            $out[$id]=compact('name','value','unit')+['group'=>self::glancesGroup($key,$name,$unit)];
         };
         // API 4 returns lists directly, API 5 wraps them in a data object.
         $items=static function(string $plugin) use ($data): array {
@@ -46,7 +75,7 @@ trait HWGlances
         $add('Uptime','System · Laufzeit',$up,'s');
         foreach (['hostname'=>'Rechnername','hr_name'=>'Betriebssystem'] as $key=>$name) {
             $value=$data['system'][$key] ?? '';
-            if (is_string($value) && $value!=='') { $out['GL_'.$key]=compact('name','value')+['unit'=>'']; }
+            if (is_string($value) && $value!=='') { $out['GL_'.$key]=compact('name','value')+['unit'=>'','group'=>['system','System',$name]]; }
         }
         foreach (['user'=>'Benutzer','system'=>'System','iowait'=>'I/O-Wartezeit','idle'=>'Leerlauf'] as $k=>$label) {
             $add('cpu/'.$k,'CPU · '.$label,$data['cpu'][$k] ?? null,'%');

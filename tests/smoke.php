@@ -341,18 +341,31 @@ $g->props=array_replace($g->props,['Mode'=>'glances','IPAddress'=>'192.168.1.20'
 $g->api[4]=['cpu'=>['total'=>0],'mem'=>['percent'=>60],'uptime'=>'2 days, 1:00:03',
     'fs'=>array_map(fn($drive)=>['mnt_point'=>$drive.':\\','percent'=>50,'size'=>1073741824],['C','D','E','F']),
     'sensors'=>[['label'=>'Core','value'=>43,'unit'=>'C']]];
-assert($g->Update() && $g->values['Uptime']===176403 && $g->values['CPU']===0.0 && $g->values['Disk']===50.0);
+assert($g->Update() && $g->values===[] && $g->registered===[]);
+$metrics=json_decode($g->Snapshot(),true)['metrics'];
+assert(count($metrics)===12 && substr_count($g->tile,'<h3>Laufwerk ')===4);
+assert(substr_count($g->tile,'<article')===12 && str_contains($g->tile,'2 T 01:00:03'));
 $rows=array_column(json_decode($g->GetConfigurationForm(),true)['elements'],null,'name')['GlancesSensors']['values'];
 assert(count(array_filter($rows,fn($r)=>str_contains($r['label'],'Belegung')))===4);
+assert(!in_array(true,array_column($rows,'variable'),true));
+assert(!in_array(false,array_column($rows,'tile'),true));
 $last=end($rows);
 $last['tile']=true;
 $last['variable']=true;
 $last['alias']='Raspi';
-$g->props['GlancesSensors']=json_encode([$last]);
+$rows[0]['tile']=false;
+$rows[0]['variable']=true;
+$rows[1]['style']='gauge';
+$g->props['GlancesSensors']=json_encode([$last,$rows[0],$rows[1]]);
 $g->api[5]=['cpu'=>['total'=>42],'mem'=>['percent'=>60],'uptime'=>['seconds'=>62],
     'fs'=>['data'=>[['mnt_point'=>'/','percent'=>30]]],'sensors'=>['data'=>$g->api[4]['sensors']]];
 unset($g->api[4]);
-assert($g->Update() && $g->values[$last['ident']]===43.0 && $g->values['Uptime']===62 && str_contains($g->tile,'Raspi'));
+assert($g->Update() && $g->values[$last['ident']]===43.0 && $g->values['CPU']===42.0 && str_contains($g->tile,'Raspi'));
+assert(count($g->values)===2 && !str_contains($g->tile,'Auslastung') && str_contains($g->tile,'class="dial"'));
+$g->api[5]['network']['data']=[['interface_name'=>'LAN <1>','bytes_recv'=>1024,'bytes_sent'=>2048]];
+assert($g->Update() && substr_count($g->tile,'Netzwerk · LAN &lt;1&gt;')===1);
+assert(str_contains($g->tile,'Empfang') && str_contains($g->tile,'Senden'));
+$GLOBALS['testIDs']['Available']=99;
 $g->api=[];
 assert(!$g->Update() && !$g->values['Available'] && $g->buffers['GlancesReadings']==='');
 echo "Glances API 4/5 OK\n";

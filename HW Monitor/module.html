@@ -52,9 +52,9 @@
 #hosts .value strong {font-size:1.32em}
 @container (min-width: 34em) {
   #hosts .trend {grid-column:span 2}
-  #hosts .value:last-child {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;column-gap:1em}
-  #hosts .value:last-child .display {grid-area:1/2/3/3;padding:0;margin:0;text-align:right}
-  #hosts .value:last-child .detail {grid-column:1/-1}
+  #hosts .readings > .value:last-child {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;column-gap:1em}
+  #hosts .readings > .value:last-child .display {grid-area:1/2/3/3;padding:0;margin:0;text-align:right}
+  #hosts .readings > .value:last-child .detail {grid-column:1/-1}
 }
 @container (min-width: 54em) {
   #hosts .machines.multiple {grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr))}
@@ -67,6 +67,26 @@
   #hosts .reading {padding:.8em}
   #hosts .state {max-width:100%}
 }
+#hosts .bundle {
+  min-width:0; padding:1em; border:1px solid var(--track); border-radius:1em;
+  background:color-mix(in srgb,currentColor 3%,transparent);
+}
+#hosts .bundle h3 {margin:0 0 .8em; font-size:1em; line-height:1.3; display:flex; align-items:center; gap:.55em}
+#hosts .bundle h3::before {content:""; width:.25em; height:1em; flex:none; background:var(--accent); border-radius:1em}
+#hosts .bundle-items {display:grid; gap:.7em; grid-template-columns:minmax(0,1fr)}
+#hosts .machines .bundle .reading {padding:0; border:none; background:none; border-radius:0; gap:.3em}
+#hosts .bundle .label {font-size:.86em; font-weight:500; opacity:.82}
+#hosts .bundle .display {margin:0; padding:0}
+#hosts .bundle .value, #hosts .bundle .bar {display:flex; flex-direction:row; flex-wrap:wrap; align-items:baseline; justify-content:space-between; column-gap:.6em}
+#hosts .bundle .value .display, #hosts .bundle .bar .display {display:contents}
+#hosts .bundle :is(.value,.bar,.trend) strong {font-size:.96em; text-align:right; margin-left:auto; letter-spacing:0}
+#hosts .bundle .rail {flex:0 0 100%; height:.35em; margin:0}
+#hosts .bundle .bar .axis {display:none}
+#hosts .bundle .trend {grid-column:1/-1}
+#hosts .readings:has(> .bundle) {display:flex; flex-wrap:wrap}
+#hosts .bundle {flex:1 1 15em}
+#hosts .cores {flex-basis:100%}
+#hosts .cores .bundle-items {grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr)); gap:.85em 1.2em}
 </style>
 </head>
 <body>

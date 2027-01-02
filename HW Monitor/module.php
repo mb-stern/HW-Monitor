@@ -105,7 +105,7 @@ class HWMonitor extends IPSModuleStrict
             $fields[]=$this->periodField();
             if ($mode==='glances') {
                 $metrics=json_decode($this->GetBuffer('GlancesReadings'),true) ?: [];
-                $fields[]=['type'=>'Label','caption'=>$metrics ? count($metrics).' Glances-Sensoren · API '.$this->GetBuffer('GlancesAPI')
+                $fields[]=['type'=>'Label','caption'=>$metrics ? count($metrics).' Glances-Sensoren · API '.$this->GetBuffer('GlancesAPI').' · Variablen nur nach Auswahl.'
                     : 'Keine Glances-Daten. Adresse und Port prüfen, übernehmen und Formular erneut öffnen.'];
                 $fields[]=['type'=>'List','name'=>'GlancesSensors','caption'=>'Glances-Sensoren',
                     'rowCount'=>16,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,

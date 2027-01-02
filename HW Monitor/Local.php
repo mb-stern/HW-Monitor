@@ -137,14 +137,24 @@ trait HWLocal
         foreach ($rows as $r) {
             if (isset($r['ident'])) { $saved[$r['ident']]=$r; }
         }
-        $defaults=$property==='GlancesSensors' ? array_intersect(self::DEFAULT_LOCAL,array_keys($metrics)) : self::DEFAULT_LOCAL;
+        $glances=$property==='GlancesSensors';
+        $defaults=self::DEFAULT_LOCAL;
+        if ($glances) {
+            $defaults=[];
+            $cores=[];
+            foreach ($metrics as $id=>$metric) {
+                if (($metric['group'][0] ?? '')==='cores') { $cores[]=$id; }
+                else { $defaults[]=$id; }
+            }
+            $defaults=array_merge($defaults,$cores);
+        }
         $ids=array_unique(array_merge(array_keys($saved),$defaults,array_keys($metrics)));
         $list=[];
         foreach ($ids as $id) {
             $default=in_array($id,self::DEFAULT_LOCAL,true);
             $r=$saved[$id] ?? [];
             $m=$metrics[$id] ?? null;
-            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? $default),'tile'=>(bool)($r['tile'] ?? $default),
+            $list[]=['ident'=>$id,'variable'=>(bool)($r['variable'] ?? (!$glances && $default)),'tile'=>(bool)($r['tile'] ?? ($glances || $default)),
                 'alias'=>(string)($r['alias'] ?? ''),
                 'style'=>$r['style'] ?? (($m['unit'] ?? '')==='%' ? 'bar' : 'value'),
                 'label'=>$m['name'] ?? $r['label'] ?? $id,
@@ -232,13 +242,19 @@ trait HWLocal
                 $this->SetValue($id,$v);
             }
             if ($row['tile']) {
-                $cards[]=[$label,$m['unit']==='%' ? $v : $this->localText($m),'',$row['style'],
+                $card=[$label,$m['unit']==='%' ? $v : $this->localText($m),'',$row['style'],
                     is_string($v) ? null : $v,$m['unit'],$id,$source.':'.$id,null,null];
+                if (isset($m['group'])) {
+                    $card[10]=$m['group'];
+                    $card[10][2]=$this->sensorName($row,$m['group'][2]);
+                }
+                $cards[]=$card;
             }
         }
         $error=$missing ? 'Nicht verfügbar: '.implode(', ',array_slice($missing,0,3)) : '';
         if (!$count && !$error) { $error=$cards ? 'Warte auf zweite Messung' : 'Keine Sensoren gewählt'; }
-        $this->SetValue('Available',$error==='');
+        if ($source==='glances') { $this->glancesAvailability($error===''); }
+        else { $this->SetValue('Available',$error===''); }
         return $this->publish($cards,$error);
     }
 }

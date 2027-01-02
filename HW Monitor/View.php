@@ -94,6 +94,29 @@ trait HWView
         return $this->acceptSSH($values);
     }
 
+    private function readingsHTML(array $metrics): string
+    {
+        $groups=[];
+        foreach ($metrics as $i=>$metric) {
+            if (!isset($metric[10])) {
+                $groups[$i]=['','',$this->sensorHTML($metric)];
+                continue;
+            }
+            [$kind,$title,$metric[0]]=$metric[10];
+            $key=$kind.':'.$title;
+            $groups[$key] ??= [$kind,$title,''];
+            $groups[$key][2].=$this->sensorHTML($metric);
+        }
+        $html='';
+        foreach ($groups as [$kind,$title,$items]) {
+            if ($kind==='') { $html.=$items; continue; }
+            $class=$kind==='cores' ? 'bundle cores' : 'bundle';
+            $html.='<div class="'.$class.'"><h3>'.htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')
+                .'</h3><div class="bundle-items">'.$items.'</div></div>';
+        }
+        return $html;
+    }
+
     private function renderHosts(array $hosts): string
     {
         $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -117,7 +140,7 @@ trait HWView
                 .'<rect x="2" y="3" width="20" height="15" rx="3"/><path d="M8 21h8M12 18v3M5 11h3l2-4 3 7 2-4h4"/></svg>'
                 .'<div><div class="name">'.$title.'</div><span class="source">'.$source.'</span></div></div>'
                 .'<div class="state"><span class="'.$state.'">'.$info.'</span><time>'.$when.'</time></div></header><div class="readings">';
-            foreach ($snap['metrics'] ?? [] as $metric) { $cards.=$this->sensorHTML($metric); }
+            $cards.=$this->readingsHTML($snap['metrics'] ?? []);
             if ($good && empty($snap['metrics'])) { $cards.='<span class="wait">Keine Werte für die Kachel ausgewählt.</span>'; }
             $cards.='</div></section>';
         }
