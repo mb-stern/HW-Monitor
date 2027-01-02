@@ -62,6 +62,8 @@ Auf dem Pi die lokale Instanz **Rechnername · Lokal** verwenden. Der optionale 
 
 Die Kachel gruppiert zusammengehörige Werte. So stehen Größe, Belegung und freier Platz eines Laufwerks in einem Feld. Die Felder verteilen sich beim Vergrößern und Verkleinern gleichmäßig auf die Zeilen. CPU-Kerne erhalten eine eigene Zeile.
 
+In der Einzelkachel bestimmt auch die Höhe, wie viele vollständige Reihen auf einmal sichtbar sind. Mit Mausrad, Touchpad oder Wischen durch die weiteren Gruppen blättern. Der Scrollbalken bleibt ausgeblendet. Sehr hohe Gruppen lassen sich innerhalb der Ansicht weiter durchscrollen. Beim Maximieren wird die Aufteilung neu berechnet.
+
 - **Kachel** blendet einen Wert in der Einzelansicht und der Gesamtübersicht ein oder aus.
 - **Variable** legt für diesen Messwert eine Symcon-Variable unter der Instanz an. Beide Häkchen sind unabhängig. Für eine dauerhafte Historie zusätzlich die Archivierung in Symcon aktivieren.
 - **Eigener Name** ändert die Beschriftung eines Sensors. **Eigener Name des Rechners** gilt für Konfigurator, Einzelkachel und Übersicht. Ohne Eingabe gilt der Instanzname, z. B. **Server · Lokal**.

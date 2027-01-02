@@ -235,6 +235,7 @@ class HWMonitor extends IPSModuleStrict
                 ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
                 ['type'=>'ExpansionPanel','caption'=>'Verbindung, Intervall und Verlauf','expanded'=>$error!=='','items'=>$fields],
                 ['type'=>'Label','caption'=>$error ?: $withValues.' von '.count($options).' Sensoren mit Messwert · Variable und Kachel getrennt wählen.'],
+                ['type'=>'Label','caption'=>'Zeilen ziehen und übernehmen. Die erste sichtbare Zeile jeder Gruppe bestimmt deren Position.'],
                 ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
                  'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                  'columns'=>[

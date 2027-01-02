@@ -90,6 +90,30 @@ main#hosts {padding:var(--margin-top,0px) var(--margin-side,0px) var(--margin-bo
 #hosts .bundle {flex:1 1 var(--bundle-width,15em)}
 #hosts .cores {flex-basis:100%}
 #hosts .cores .bundle-items {grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr)); gap:.85em 1.2em}
+/* Keep the SDK header visible. The document remains scrollable for the overview. */
+html:has(main#hosts), main#hosts .paged {scrollbar-width:none}
+html:has(main#hosts)::-webkit-scrollbar, main#hosts .paged::-webkit-scrollbar {display:none}
+main#hosts .single section:has(.paged) {
+  height:calc(100vh - var(--margin-top,0px) - var(--margin-bottom,0px));
+  min-height:12em; display:flex; flex-direction:column;
+}
+main#hosts .single header {flex:none}
+main#hosts .readings.paged {
+  flex:1; min-height:0; overflow-y:auto; overflow-x:hidden;
+  align-content:flex-start; scroll-snap-type:y mandatory;
+}
+main#hosts .paged:has(> .page) {display:block}
+main#hosts .page {
+  display:flex; flex-wrap:wrap; gap:inherit; align-content:flex-start;
+  min-height:100%; scroll-snap-align:start;
+}
+main#hosts .page:has(> :nth-child(2)) {align-content:stretch}
+main#hosts .page + .page {margin-top:.7em}
+main#hosts .paged.compact .bundle {padding:.64em .85em}
+main#hosts .paged.compact h3 {margin-bottom:.48em}
+main#hosts .paged.compact .bundle-items {row-gap:.4em}
+main#hosts .paged.compact .reading {row-gap:.18em}
+main#hosts .paged.compact .rail {height:.3em}
 </style>
 </head>
 <body>
@@ -122,25 +146,84 @@ function balanceReadings(list) {
     }
     distribute();
 }
+function visibleCard(list) {
+    if (!list || !list.scrollTop) return 0;
+    const top = list.getBoundingClientRect().top;
+    const cards = [...list.querySelectorAll(':scope > .page > *')];
+    return Math.max(0, cards.findIndex(card => card.getBoundingClientRect().bottom > top + 1));
+}
+
+function fitReadings(list, anchor = visibleCard(list)) {
+    if (!list.closest('.single') || !list.querySelector('.bundle') || !window.CSS?.supports('selector(:has(*))')) {
+        balanceReadings(list);
+        return;
+    }
+    const pages = [...list.querySelectorAll(':scope > .page')];
+    if (pages.length) list.replaceChildren(...pages.flatMap(page => [...page.children]));
+    list.classList.add('paged');
+    list.classList.remove('compact');
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', 'Messwerte');
+    list.scrollTop = 0;
+    balanceReadings(list);
+    const height = list.clientHeight;
+    if (!height || !list.clientWidth) return;
+    const cards = [...list.children];
+    // Use actual rows including wrapped labels, larger fonts, charts and gauges.
+    function measure() {
+        const groups = [];
+        let start;
+        let previous;
+        for (const card of cards) {
+            const top = card.offsetTop;
+            if (start === undefined || (top !== previous && top + card.offsetHeight - start > height)) {
+                groups.push([]);
+                start = top;
+            }
+            groups[groups.length - 1].push(card);
+            previous = top;
+        }
+        return groups;
+    }
+    let groups = measure();
+    if (groups.length > 1) {
+        list.classList.add('compact');
+        const tight = measure();
+        if (tight.length < groups.length || tight[0].length > groups[0].length) groups = tight;
+        else list.classList.remove('compact');
+    }
+    const fragment = document.createDocumentFragment();
+    for (const group of groups) {
+        const page = document.createElement('div');
+        page.className = 'page';
+        page.append(...group);
+        fragment.append(page);
+    }
+    list.append(fragment);
+    const page = cards[Math.min(anchor, cards.length - 1)].parentElement;
+    list.scrollTop = page.offsetTop - list.firstElementChild.offsetTop;
+}
+
 const layoutObserver = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(entries => entries.forEach(entry => balanceReadings(entry.target)))
+    ? new ResizeObserver(entries => entries.forEach(entry => fitReadings(entry.target)))
     : null;
-function layoutTiles() {
+function layoutTiles(anchor) {
     layoutObserver?.disconnect();
     document.querySelectorAll('#hosts .readings').forEach(list => {
-        balanceReadings(list);
+        fitReadings(list, anchor);
         layoutObserver?.observe(list);
     });
 }
-if (!layoutObserver) window.addEventListener('resize', layoutTiles);
+if (!layoutObserver) window.addEventListener('resize', () => layoutTiles());
 layoutTiles();
 
 function handleMessage(html) {
     if (typeof html !== 'string') return;
     const root = document.getElementById('hosts');
     const scroll = document.scrollingElement?.scrollTop || 0;
+    const anchor = visibleCard(root.querySelector('.paged'));
     root.innerHTML = html;
-    layoutTiles();
+    layoutTiles(anchor);
     if (document.scrollingElement) document.scrollingElement.scrollTop = scroll;
 }
 </script>
