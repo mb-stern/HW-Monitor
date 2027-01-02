@@ -114,6 +114,9 @@ main#hosts .paged.compact h3 {margin-bottom:.48em}
 main#hosts .paged.compact .bundle-items {row-gap:.4em}
 main#hosts .paged.compact .reading {row-gap:.18em}
 main#hosts .paged.compact .rail {height:.3em}
+@container (max-width: 31em) {
+  main#hosts .paged .bundle:not(.cores) {padding-inline:.6em}
+}
 </style>
 </head>
 <body>
@@ -125,7 +128,10 @@ function balanceReadings(list) {
     if (style.display !== 'flex' || !list.clientWidth) return;
     const gap = parseFloat(style.columnGap) || 0;
     const width = parseFloat(style.width) || list.clientWidth;
-    const columns = Math.max(1, Math.floor((width + gap) / (15 * parseFloat(style.fontSize) + gap)));
+    const em = parseFloat(style.fontSize);
+    // Allow two compact cards before switching to the wider desktop grid.
+    const columns = width >= 25 * em + gap
+        ? Math.max(2, Math.floor((width + gap) / (15 * em + gap))) : 1;
     const cards = [];
     function distribute() {
         const rows = Math.ceil(cards.length / columns);
