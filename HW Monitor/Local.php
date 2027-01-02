@@ -16,6 +16,13 @@ trait HWLocal
         }
     }
 
+    private static function driveLabel(string $path): string
+    {
+        $label=rtrim($path,'\\/');
+        if (preg_match('/^[a-z]:/i',$label)) { $label=ucfirst($label); }
+        return $label==='' ? '/' : $label;
+    }
+
     private function localMetrics(bool $sample, ?string $systemRoot=null): array
     {
         $out = [];
@@ -58,11 +65,11 @@ trait HWLocal
             $path=str_replace('\\','/',trim($disk['LETTER']));
             $system = strcasecmp(rtrim($path,'/'),rtrim($root,'/'))===0;
             $id=$system ? 'Disk' : 'Volume'.substr(hash('sha256',$path),0,16);
-            $name=($system ? 'Systemlaufwerk ' : 'Laufwerk ').$path;
+            $name=($system ? 'Systemlaufwerk ' : 'Laufwerk ').self::driveLabel($path);
             $capacity($id,$name,$disk['TOTAL'] ?? null,$disk['FREE'] ?? null);
         }
         if (!isset($out['Disk']) && function_exists('disk_total_space') && function_exists('disk_free_space')) {
-            $capacity('Disk','Systemlaufwerk '.$root,@disk_total_space($root),@disk_free_space($root));
+            $capacity('Disk','Systemlaufwerk '.self::driveLabel($root),@disk_total_space($root),@disk_free_space($root));
         }
         $space=$this->nativeInfo('IPS_GetKernelDirSpace');
         $capacity('KernelDisk','Symcon-Datenlaufwerk',$space['Total'] ?? null,$space['Free'] ?? null);

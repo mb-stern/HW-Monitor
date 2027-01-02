@@ -75,6 +75,8 @@ assert(!isset($m->values['Core0']));
 $probe=new ReflectionMethod($m,'localMetrics');
 assert($probe->invoke($m,false,'C:/')['Disk']['value']===75.0);
 assert($probe->invoke($m,false,'/')['Disk']['value']===40.0);
+assert($probe->invoke($m,false,'/')['Disk']['name']==='Systemlaufwerk /');
+assert($probe->invoke($m,false,'C:/')['Disk']['name']==='Systemlaufwerk C:');
 $net=json_decode($m->buffers['NetCounters'],true);
 $net['time']=microtime(true)-10;
 $m->buffers['NetCounters']=json_encode($net);
@@ -358,10 +360,11 @@ $g=new class extends HWMonitor {
 };
 $g->props=array_replace($g->props,['Mode'=>'glances','IPAddress'=>'192.168.1.20','GlancesPort'=>61208,'GlancesSensors'=>'[]']);
 $g->api[4]=['cpu'=>['total'=>0],'mem'=>['percent'=>60],'uptime'=>'2 days, 1:00:03',
-    'fs'=>array_map(fn($drive)=>['mnt_point'=>$drive.':\\','percent'=>50,'size'=>1073741824],['C','D','E','F']),
+    'fs'=>array_map(fn($drive)=>['mnt_point'=>$drive.':\\','percent'=>50,'size'=>1073741824],['c','D','E','f']),
     'sensors'=>[['label'=>'Core','value'=>43,'unit'=>'C']]];
 assert($g->Update() && $g->values===[] && $g->registered===[]);
 $metrics=json_decode($g->Snapshot(),true)['metrics'];
+assert(str_contains($g->tile,'<h3>Laufwerk C:</h3>') && str_contains($g->tile,'<h3>Laufwerk F:</h3>'));
 assert(count($metrics)===12 && substr_count($g->tile,'<h3>Laufwerk ')===4);
 assert(substr_count($g->tile,'<article')===12 && str_contains($g->tile,'2 T 01:00:03'));
 $rows=array_column(json_decode($g->GetConfigurationForm(),true)['elements'],null,'name')['GlancesSensors']['values'];

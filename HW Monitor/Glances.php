@@ -94,7 +94,7 @@ trait HWGlances
             $mount=$fs['mnt_point'] ?? $fs['device_name'] ?? '';
             if (!is_string($mount) || $mount==='') { continue; }
             $id='fs/'.$mount;
-            $label='Laufwerk '.$mount;
+            $label='Laufwerk '.self::driveLabel($mount);
             $system=$mount==='/' || strtoupper(rtrim($mount,'\\/'))==='C:';
             $add($system ? 'Disk' : $id.'/percent',$label.' · Belegung',$fs['percent'] ?? null,'%');
             $space($id,$label,$fs);
