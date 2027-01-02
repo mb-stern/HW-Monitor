@@ -4,6 +4,7 @@ trait HWView
 {
     private const MODES = [
         'libre' => 'Libre Hardware Monitor',
+        'glances' => 'Glances',
         'local' => 'Dieser Symcon-Server',
         'windows' => 'Windows über SSH',
         'linux' => 'Linux über SSH',
@@ -77,6 +78,7 @@ trait HWView
             $this->showTile($hosts);
             return true;
         }
+        if ($mode==='glances') { return $this->updateGlances(); }
         if ($mode==='local') { return $this->updateLocal(); }
         if (!in_array($mode, ['windows','linux'], true)) {
             return $this->publish([], 'Betriebsart prüfen');

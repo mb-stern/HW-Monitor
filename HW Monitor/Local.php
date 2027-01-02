@@ -137,7 +137,8 @@ trait HWLocal
         foreach ($rows as $r) {
             if (isset($r['ident'])) { $saved[$r['ident']]=$r; }
         }
-        $ids=array_unique(array_merge(array_keys($saved),self::DEFAULT_LOCAL,array_keys($metrics)));
+        $defaults=$property==='GlancesSensors' ? array_intersect(self::DEFAULT_LOCAL,array_keys($metrics)) : self::DEFAULT_LOCAL;
+        $ids=array_unique(array_merge(array_keys($saved),$defaults,array_keys($metrics)));
         $list=[];
         foreach ($ids as $id) {
             $default=in_array($id,self::DEFAULT_LOCAL,true);

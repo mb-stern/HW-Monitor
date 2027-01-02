@@ -5,18 +5,21 @@ require_once __DIR__.'/View.php';
 require_once __DIR__.'/Charts.php';
 
 require_once __DIR__.'/Local.php';
+require_once __DIR__.'/Glances.php';
 require_once __DIR__.'/LibreVersion.php';
 
 class HWMonitor extends IPSModuleStrict
 {
-    use HWProbe, HWView, HWLocal, HWLibreVersion, HWCharts;
+    use HWGlances, HWProbe, HWView, HWLocal, HWLibreVersion, HWCharts;
 
     public function Create(): void
     {
         parent::Create();
         $this->initView();
         $this->RegisterPropertyString('LocalSensors','[]');
-        $this->RegisterPropertyBoolean('CheckLibre',false); // legacy setting, superseded by automatic checks
+        $this->RegisterPropertyBoolean('CheckLibre',false); // retained for existing instances
+        $this->RegisterPropertyString('GlancesSensors','[]');
+        $this->RegisterPropertyInteger('GlancesPort',61208);
 
         // Eigenschaften
         $this->RegisterPropertyString('IPAddress', '0.0.0.0');
@@ -85,6 +88,8 @@ class HWMonitor extends IPSModuleStrict
             $fields[]=['type'=>'ValidationTextBox','name'=>'IPAddress','caption'=>'IP-Adresse oder Hostname'];
             if ($mode==='libre') {
                 $fields[]=['type'=>'NumberSpinner','name'=>'Port','caption'=>'HTTP-Port','minimum'=>1,'maximum'=>65535];
+            } elseif ($mode==='glances') {
+                $fields[]=['type'=>'NumberSpinner','name'=>'GlancesPort','caption'=>'Glances HTTP-Port','minimum'=>1,'maximum'=>65535];
             } else {
                 $fields[]=['type'=>'NumberSpinner','name'=>'SSHPort','caption'=>'SSH-Port','minimum'=>1,'maximum'=>65535];
                 $access=['SSHUser'=>'Benutzer','SSHKey'=>'Privater Schlüssel'];
@@ -98,7 +103,14 @@ class HWMonitor extends IPSModuleStrict
                 }
             }
             $fields[]=$this->periodField();
-            if ($mode!=='libre') {
+            if ($mode==='glances') {
+                $metrics=json_decode($this->GetBuffer('GlancesReadings'),true) ?: [];
+                $fields[]=['type'=>'Label','caption'=>$metrics ? count($metrics).' Glances-Sensoren · API '.$this->GetBuffer('GlancesAPI')
+                    : 'Keine Glances-Daten. Adresse und Port prüfen, übernehmen und Formular erneut öffnen.'];
+                $fields[]=['type'=>'List','name'=>'GlancesSensors','caption'=>'Glances-Sensoren',
+                    'rowCount'=>16,'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
+                    'columns'=>$this->metricColumns(),'values'=>$this->localSelection($metrics,'GlancesSensors')];
+            } elseif ($mode!=='libre') {
                 $metrics=json_decode($this->GetBuffer('SSHReadings'),true) ?: [];
                 $info=!$metrics ? 'Noch keine Messwerte. Verbindung prüfen und nach der ersten Abfrage erneut öffnen.'
                     : (count($metrics)===4 ? 'Nur Basiswerte. Für weitere Sensoren das neue Zielskript mit Aktualisieren ausführen.' :
@@ -150,10 +162,11 @@ class HWMonitor extends IPSModuleStrict
                 $options=$this->buildOptions($this->getData());
                 if (!$options) { $error='Libre meldet keine Sensoren. Webserver und Datenquelle prüfen.'; }
             } catch (Throwable $e) { $error=$e->getMessage(); }
+            $withValues=count(array_filter($options,fn($opt)=>$this->parseNumberWithUnit($opt['reading'])!==null));
             $fields=[
                 ['type'=>'Label','caption'=>'Libre Hardware Monitor · '.$this->LibreVersion()],
                 ['type'=>'ExpansionPanel','caption'=>'Verbindung, Intervall und Verlauf','expanded'=>$error!=='','items'=>$fields],
-                ['type'=>'Label','caption'=>$error ?: count($options).' Sensoren · Auswählen und übernehmen, um Variablen und Kachel zu aktualisieren.'],
+                ['type'=>'Label','caption'=>$error ?: $withValues.' von '.count($options).' Sensoren mit Messwert · Aktivieren und übernehmen.'],
                 ['type'=>'List','name'=>'SelectedSensors','caption'=>'Sensoren','rowCount'=>16,
                  'changeOrder'=>true,'loadValuesFromConfiguration'=>false,'add'=>false,'delete'=>false,
                  'columns'=>[
@@ -177,7 +190,6 @@ class HWMonitor extends IPSModuleStrict
     {
         $mode=$this->ReadPropertyString('Mode');
         if ($mode!=='libre') { return $this->updateSystem($mode); }
-        $this->checkRelease();
         $selected=array_filter($this->loadSelectedRows(),static fn($row)=>$row['active'] && $row['uid']!=='');
         if (!$selected && time()-(int)$this->GetBuffer('LibreLoaded')<3600) {
             return $this->publish([], 'Sensoren auswählen');
@@ -448,6 +460,9 @@ class HWMonitor extends IPSModuleStrict
             $type = (string)($node['Type'] ?? '');
             $caption = implode(' › ', $parts) . ($type ? '  [' . $type . ']' : '');
 
+            if (preg_match('~^sensor:/(hdd|nvme)/(\d+)/~i',$uid,$drive)) {
+                $caption.=' · '.strtoupper($drive[1]).' '.$drive[2];
+            }
             $out[] = [
                 'uid'     => $uid,
                 'caption' => $caption,

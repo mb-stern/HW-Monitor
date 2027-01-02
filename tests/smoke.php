@@ -90,9 +90,9 @@ assert(str_contains($m->tile,'Sensoren auswählen'));
 $m->buffers['ReleaseInfo']=json_encode(['latest'=>'0.9.6','at'=>time()]);
 $remember=new ReflectionMethod($m,'rememberLibre');
 $remember->invoke($m,['Version'=>'0.9.5']);
-assert(str_contains($m->LibreVersion(),'Update 0.9.6'));
+assert($m->LibreVersion()==='0.9.5');
 $remember->invoke($m,['Version'=>'0.9.10']);
-assert(str_contains($m->LibreVersion(),'aktuell'));
+assert($m->LibreVersion()==='0.9.10');
 $remember->invoke($m,[]);
 assert(str_contains($m->LibreVersion(),'Unbekannt'));
 $m->props['Mode']='overview';
@@ -166,12 +166,12 @@ $fields=array_column($form['elements'],null,'name');
 $list=$fields['SelectedSensors']['values'];
 assert(count($list)===2 && !isset($fields['Mode']));
 assert(!str_contains(json_encode($form),'SSH') && !str_contains(json_encode($form),'CheckLibre'));
-assert(str_contains($m->LibreVersion(),'Update 0.9.6'));
+assert($m->LibreVersion()==='0.9.5');
 foreach ($list as &$entry) { $entry['active']=$entry['type']==='Load'; }
 unset($entry);
 $m->props['SelectedSensors']=json_encode($list);
 assert($m->Update());
-assert(FixtureHTTP::$checks===1);
+assert(FixtureHTTP::$checks===0);
 assert(count($m->registered)===1 && reset($m->values)===62.5);
 assert(str_contains($m->tile,'62,5 %') && str_contains($m->tile,'&lt;PC&gt;'));
 assert(!str_contains($m->tile,'Kern'));
@@ -330,3 +330,29 @@ foreach (['HWMonitor.ps1','hwmonitor.sh'] as $filename) {
     assert(strlen($script)>4000 && str_contains($setup,$script));
 }
 echo "SSH sensor selection and setup parity OK\n";
+
+$g=new class extends HWMonitor {
+    public array $api=[];
+    protected function fetchGlances(string $url,float $timeout): string {
+        return json_encode($this->api[basename(dirname($url))] ?? []);
+    }
+};
+$g->props=array_replace($g->props,['Mode'=>'glances','IPAddress'=>'192.168.1.20','GlancesPort'=>61208,'GlancesSensors'=>'[]']);
+$g->api[4]=['cpu'=>['total'=>0],'mem'=>['percent'=>60],'uptime'=>'2 days, 1:00:03',
+    'fs'=>array_map(fn($drive)=>['mnt_point'=>$drive.':\\','percent'=>50,'size'=>1073741824],['C','D','E','F']),
+    'sensors'=>[['label'=>'Core','value'=>43,'unit'=>'C']]];
+assert($g->Update() && $g->values['Uptime']===176403 && $g->values['CPU']===0.0 && $g->values['Disk']===50.0);
+$rows=array_column(json_decode($g->GetConfigurationForm(),true)['elements'],null,'name')['GlancesSensors']['values'];
+assert(count(array_filter($rows,fn($r)=>str_contains($r['label'],'Belegung')))===4);
+$last=end($rows);
+$last['tile']=true;
+$last['variable']=true;
+$last['alias']='Raspi';
+$g->props['GlancesSensors']=json_encode([$last]);
+$g->api[5]=['cpu'=>['total'=>42],'mem'=>['percent'=>60],'uptime'=>['seconds'=>62],
+    'fs'=>['data'=>[['mnt_point'=>'/','percent'=>30]]],'sensors'=>['data'=>$g->api[4]['sensors']]];
+unset($g->api[4]);
+assert($g->Update() && $g->values[$last['ident']]===43.0 && $g->values['Uptime']===62 && str_contains($g->tile,'Raspi'));
+$g->api=[];
+assert(!$g->Update() && !$g->values['Available'] && $g->buffers['GlancesReadings']==='');
+echo "Glances API 4/5 OK\n";

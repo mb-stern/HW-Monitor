@@ -1,6 +1,6 @@
 # HW Monitor 3.0
 
-[Lokale Sensoren, Libre und Gesamtübersicht](../README.md)
+[Lokale Sensoren, Libre, Glances und Gesamtübersicht](../README.md)
 
 ## Libre Hardware Monitor einrichten
 
@@ -13,20 +13,20 @@
 
 Jeder ausgewählte Libre-Sensor erhält eine numerische Istwertvariable unter der Instanz. Aktivierte Sensoren werden anhand der Sensor-ID zugeordnet. Bei einer Abwahl stoppt die Aktualisierung. Die Variable bleibt mit ihrem letzten Wert erhalten, damit Archivdaten und Verknüpfungen erhalten bleiben. Bereits vorhandene Variablen für Pfad, Minimum und Maximum werden für aktive Sensoren weiter aktualisiert. Bei neuen Sensoren entstehen diese zusätzlichen Variablen nicht.
 
-## Versionsprüfung
+## Libre-Version
 
-Beim Start und anschließend im laufenden Betrieb prüft das Modul automatisch die stabile GitHub-Version. Der Hinweis erscheint in der Instanz und im Konfigurator. Bei älteren Libre-Versionen kann die installierte Versionsnummer in den Daten fehlen. Die Sensorabfrage funktioniert unabhängig von GitHub.
+Die Instanz zeigt die von Libre gemeldete Version ohne Update-Empfehlung. Glances nutzt eine eigene Instanz und ändert die Libre-Auswahl nicht.
 
 ## PHP
 
-`HW_Update(12345);` fragt die Instanz mit der angegebenen ID ab. `HW_LibreVersion(12345);` liefert den gespeicherten Versionshinweis.
+`HW_Update(12345);` fragt die Instanz mit der angegebenen ID ab. `HW_LibreVersion(12345);` liefert die gemeldete Version.
 
 ## Versionen
 
 **Version 3.0 (development)**
 
 * HTML-SDK für die Rechner und die Gesamtübersicht, lokale PHP-Messungen und Libre.
-* Quellenspezifische Formulare, parallele Quellen auf demselben Rechner und automatische Libre-Versionsprüfung.
+* Quellenspezifische Formulare, parallele Quellen auf demselben Rechner und Glances-Unterstützung.
 
 **Version 2.2 (31.01.2026)**
 * Anpassungen zur Storekompatibilität.

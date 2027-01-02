@@ -1,14 +1,14 @@
 # HW Monitor 3.0 für IP-Symcon
 
-Der **HW Monitor Konfigurator** zeigt den Symcon-Server und erreichbare Libre-Webserver. Jede Rechnerinstanz stellt ihre Messwerte als Variablen und als HTML-SDK-Kachel bereit. Über **Gemeinsame HTML-Kachel → Alle Rechner** entsteht eine Gesamtübersicht. Die Teilnahme ist in jeder Instanz einstellbar.
+Der **HW Monitor Konfigurator** zeigt den Symcon-Server und erreichbare Libre- und Glances-Webserver. Jede Rechnerinstanz stellt ihre Messwerte als Variablen und als HTML-SDK-Kachel bereit. Über **Gemeinsame HTML-Kachel → Alle Rechner** entsteht eine Gesamtübersicht. Die Teilnahme ist in jeder Instanz einstellbar.
 
 ## Unterstützte Konfigurationen
 
 | Einsatz | Datenquelle |
 |---|---|
 | Symcon-Server unter Windows oder Linux | Lokale PHP- und Symcon-Funktionen |
-| Weitere Windows-Rechner | [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) mit Webserver |
-| Weitere Linux-Rechner | Libre ist experimentell und für diese Konfiguration nicht freigegeben. |
+| Weitere Windows-Rechner | [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) (Bestand) mit Webserver oder Glances |
+| Weitere Linux-Rechner, Raspberry Pi und Mac | Glances mit REST-API 4 oder 5 |
 
 Die Versionsangabe bezeichnet die getestete Windows-Konfiguration. Andere Webserver mit kompatiblen Daten bleiben erreichbar.
 
@@ -21,11 +21,28 @@ Libre 0.9.4 verwendet zur [CPU-Erkennung](https://github.com/LibreHardwareMonito
 ## Schnellstart
 
 1. **Symcon-Server** in der Liste auswählen und **Erstellen** anklicken. Eine vorhandene Instanz bleibt erhalten. Lokal funktioniert die Messung unter Windows und Linux.
-2. Für einen weiteren Windows-Rechner [Libre Hardware Monitor 0.9.4](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.4) starten. Unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
-3. Unter **Libre Hardware Monitor** im Konfigurator die private IPv4-Adresse eintragen, z. B. `192.168.1.50` oder `192.168.1.50:8086`. Mehrere Ziele durch Kommas trennen. **Übernehmen** und bei Bedarf **Aktualisieren** wählen. Auf dem Symcon-Server prüft der Konfigurator Port 8085 automatisch. Eine lokale PHP- und eine Libre-Instanz können nebeneinander bestehen.
+2. Bei einem bestehenden Libre-System unter **Options → Remote Web Server** Port prüfen und den Webserver starten. Die Einstellungen durch reguläres Beenden über **File → Exit** speichern. Anschließend Libre wieder starten und bei Bedarf den Autostart aktivieren.
+3. Für Glances unter **Installation und Downloads** das passende Skript auf dem Ziel ausführen. Als einzige Netzwerkangabe die private IPv4-Adresse des Symcon-Servers eingeben. Den Konfigurator anschließend erneut öffnen.
 4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und die Sensoren in der Instanz aktivieren. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
 
-Der Konfigurator prüft die lokalen Adressen und die angegebenen Ziele über `/data.json`. Er durchsucht kein ganzes Subnetz. Bereits erstellte Instanzen bleiben auch bei einem Ausfall sichtbar. Den unverschlüsselten Webserver nur im vertrauenswürdigen LAN verwenden und den Zugriff möglichst auf den Symcon-Server begrenzen.
+Die Hintergrundsuche prüft mit PHP-cURL die Standardports 8085 (Libre) und 61208 (Glances) im direkt angeschlossenen privaten IPv4-Netz, je Schnittstelle höchstens das eigene /24. Einige Sekunden warten. Nur gültige Messdaten ergeben einen Treffer. Derselbe Rechner kann als **Lokal**, **Libre** und **Glances** gleichzeitig erscheinen. Bereits erstellte Instanzen bleiben bei einem Ausfall sichtbar.
+
+Bei abweichendem Port, anderem Netz oder fehlendem cURL unter **Libre Hardware Monitor** oder **Glances** die Ziel-IP oder `IP:Port` eintragen und übernehmen. Mehrere Ziele mit Komma trennen. HTTP nur im vertrauenswürdigen LAN verwenden.
+
+## Glances installieren
+
+| Ziel | Download und Start |
+|---|---|
+| Windows / Dell | [Glances-Windows.ps1](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-Windows.ps1) · PowerShell ISE als Administrator → F5 |
+| Debian / Ubuntu | [Glances-Linux.sh](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-Linux.sh) · `sudo bash Glances-Linux.sh` |
+| Raspberry Pi OS ab Bookworm | [Glances-Raspi.sh](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-Raspi.sh) · `sudo bash Glances-Raspi.sh` |
+| macOS | [Glances-macOS.sh](https://raw.githubusercontent.com/mb-stern/HW-Monitor/development/docs/setup/Glances-macOS.sh) · `bash Glances-macOS.sh` |
+
+Die Einrichtung dauert einige Minuten. Windows startet Glances per Aufgabenplanung, Linux und Raspberry Pi per systemd, macOS bei Benutzeranmeldung. [Voraussetzungen, Autostart und Zugriff](docs/setup/README.md).
+
+In der Glances-Instanz **Variable** und **Kachel** getrennt wählen. Reihenfolge, Anzeigename, Balken, Gauge und Verlauf funktionieren wie bei lokalen Sensoren. Verfügbar sind je nach System CPU und Kerne, RAM, Swap, Laufzeit, Dateisysteme, Datenträger- und Netzwerkverkehr sowie Temperaturen, Lüfter und Akku. Die Laufzeit gilt für das Betriebssystem. Ein Dateisystem ist kein physisches Laufwerk. Glances kann nur Sensoren des jeweiligen Betriebssystems melden.
+
+Bestehende [Glances-Webserver](https://glances.readthedocs.io/en/latest/api/restful.html) mit ungeschütztem JSON-Endpunkt `/api/5/all` oder `/api/4/all` können ohne Setup verwendet werden. Den Netzwerkzugriff auf den Symcon-Server begrenzen.
 
 ## Wenn Laufwerke fehlen
 
@@ -44,7 +61,7 @@ Auf einem **HPE ProLiant DL20 Gen10 mit Smart Array S100i SR Gen10** fehlten unt
 
 Mit 0.9.4 lieferte Libre für alle drei RAID-Volumes die Speicherbelegung. Bei den RAID-Volumes und der USB-Festplatte zeigten die Aktivitäts- und Übertragungswerte jedoch einen Strich. Ein Strich bedeutet, dass kein Messwert vorliegt.
 
-Der Vergleich deutet auf ein Kompatibilitätsproblem mit dieser Controller-Konfiguration hin. Wer denselben Fehler beobachtet, kann 0.9.4 in einem separaten Ordner testen. Vor dem Vergleich Libre vollständig beenden und jeweils nur eine Version starten.
+Der Vergleich deutet auf ein Kompatibilitätsproblem mit dieser Controller-Konfiguration hin. Bei 0.9.4 kann jedoch eine Blockade des WinRing0-Treibers die Mainboard-Abfrage verhindern. [Microsoft beschreibt das Risiko](https://support.microsoft.com/en-au/windows/security/threat-malware-protection/microsoft-defender-antivirus-alert-vulnerabledriver-winnt-winring0). Bei einer Defender-Warnung den Treiber blockiert lassen und keine Ausnahme einrichten. Für Laufwerksbelegung alternativ lokal PHP oder Glances verwenden.
 
 ## Dieser Symcon-Server · Windows und Linux
 
@@ -78,7 +95,7 @@ Für Libre eine Instanz **HW Monitor** mit der Adresse und dem HTTP-Port des Web
 
 Die **Instanz selbst** in die Kachelvisualisierung aufnehmen. Sie liefert eine HTML-SDK-Kachel, die nach jeder Messung automatisch aktualisiert wird. Ältere Dashboard-Variablen bleiben für bestehende Verknüpfungen nutzbar. Neue Instanzen benötigen keine HTMLBox. Zur Gesamtansicht die Instanz **Alle Rechner** hinzufügen.
 
-Die installierte Libre-Version kommt aus `/data.json`. Wenn das Feld `Version` fehlt, erscheint **Unbekannt**. Beim Start einer konfigurierten Libre-Instanz vergleicht das Modul die Version mit dem [aktuellen stabilen GitHub-Release](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest). Weitere Prüfungen erfolgen bei aktiven Messzyklen nach 24 Stunden, bei Fehlern frühestens nach einer Stunde. Das Ergebnis erscheint in der Instanz und im Konfigurator. GitHub erhält bei der Abfrage keine Sensordaten. Es werden keine Updates installiert.
+Die installierte Libre-Version wird, falls gemeldet, ohne Update-Hinweis angezeigt. Bestehende Instanzen, Sensor-IDs und Variablen bleiben erhalten. [Libre 0.9.4 für Windows (ZIP)](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.4/LibreHardwareMonitor-net472.zip) erkennt auch RAID-Laufwerke am getesteten HPE S100i.
 
 ## Sensoren sortieren · Build 9
 
@@ -100,7 +117,7 @@ In der jeweiligen Rechnerinstanz pro Sensor **Darstellung** wählen und **Übern
 - **Verlauf** zeigt den aktuellen Wert, die Kurve und den kleinsten und größten dargestellten Wert. **Zeitraum für Verlauf** gilt für alle Kurven dieser Instanz. Möglich sind 15 Minuten, eine Stunde (Standard), sechs Stunden und 24 Stunden. Bei Libre ist die Einstellung unter **Verbindung, Intervall und Verlauf**.
 - **Nur Wert** eignet sich für lange Angaben. Text wie IP-Adressen und Rechnernamen wird unabhängig von der Auswahl stets als Text angezeigt.
 
-Unter **Lokale Sensoren** zusätzlich das Häkchen **Kachel** setzen. Bei Libre genügt **Aktiv**. Die Auswahl der Darstellung verändert keine Variablen oder Archiv-Einstellungen.
+Unter **Lokale Sensoren** oder **Glances-Sensoren** zusätzlich das Häkchen **Kachel** setzen. Bei Libre genügt **Aktiv**. Die Auswahl der Darstellung verändert keine Variablen oder Archiv-Einstellungen.
 
 Der Verlauf entsteht ab Auswahl aus echten Messungen. Beim ersten Laden einer Kurve liest das Modul, falls vorhanden, bis zu 1.000 bereits archivierte Werte der betreffenden Variable aus dem gewählten Zeitraum. Die Anzeige fasst die Messungen in etwa 120 Zeitabschnitte zusammen. Ohne Archiv bleibt der Verlauf im flüchtigen Instanzpuffer. Nach einem Neustart oder einem Wechsel des Zeitraums kann er neu beginnen. Die Kurve erscheint ab zwei Messpunkten.
 

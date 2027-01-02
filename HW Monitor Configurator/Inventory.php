@@ -1,7 +1,10 @@
 <?php
 
+require_once __DIR__.'/../HW Monitor/GlancesApi.php';
+
 trait HWInventory
 {
+    use HWGlancesApi;
     // Keep previous property names so upgrades do not invalidate saved configurations.
     // Legacy discovery options never trigger network or router access.
     private function registerInventory(): void
@@ -57,24 +60,26 @@ trait HWInventory
         return false;
     }
 
-    private function findLibre(array $existing,array $ignored,string &$message): array
+    private function findServers(string $source,array $existing,array $ignored,string &$message): array
     {
+        $glances=$source==='Glances';
+        $default=$glances ? 61208 : 8085;
         $locals=$this->localAddresses();
         $found=$targets=$failed=$seenLocal=[];
         foreach (array_keys($existing) as $address) {
             [$host,$port]=array_pad(explode(':',$address,2),2,'');
             if ($host==='localhost' || in_array($host,$locals,true)) { $seenLocal[$port]=true; }
         }
-        foreach ($locals as $ip) { $targets[$ip.':8085']=[$ip,8085,false]; }
-        $input=trim($this->ReadPropertyString('LibreHosts'));
+        foreach ($locals as $ip) { $targets[$ip.':'.$default]=[$ip,$default,false]; }
+        $input=trim($this->ReadPropertyString($source.'Hosts'));
         foreach (preg_split('/[,;\s]+/',$input,-1,PREG_SPLIT_NO_EMPTY) as $target) {
             if (!preg_match('/^([0-9.]+)(?::([0-9]{1,5}))?$/D',$target,$parts)
                 || (!$this->privateIPv4($parts[1]) && $parts[1]!=='127.0.0.1')
-                || (int)($parts[2] ?? 8085)<1 || (int)($parts[2] ?? 8085)>65535) {
+                || (int)($parts[2] ?? $default)<1 || (int)($parts[2] ?? $default)>65535) {
                 $message='Bitte eine private IPv4-Adresse mit optionalem Port eingeben.';
                 continue;
             }
-            $port=(int)($parts[2] ?? 8085);
+            $port=(int)($parts[2] ?? $default);
             $targets[$parts[1].':'.$port]=[$parts[1],$port,true];
         }
         $end=microtime(true)+3;
@@ -82,8 +87,14 @@ trait HWInventory
             $local=in_array($ip,$locals,true);
             if (isset($existing[$key]) || ($local && isset($seenLocal[$port])) || in_array($ip,$ignored,true)) { continue; }
             $remaining=$end-microtime(true);
-            if ($remaining<=0) { $message='Zeitlimit der Libre-Suche erreicht. Adressen prüfen.'; break; }
+            if ($remaining<=0) { $message='Zeitlimit der '.$source.'-Suche erreicht. Adressen prüfen.'; break; }
             try {
+                if ($glances) {
+                    [, $data]=$this->glancesData($ip,$port,min(2.0,$remaining));
+                    $name=$data['system']['hostname'] ?? '';
+                    $found[]=['host'=>$ip,'port'=>$port,'name'=>(is_string($name) && trim($name)!=='' ? trim($name) : $ip).' · Glances','version'=>''];
+                    continue;
+                }
                 $body=$this->fetchLibre($ip,$port,min($remaining,$local?0.7:1.2));
                 $data=json_decode($body,true,48,JSON_INVALID_UTF8_SUBSTITUTE);
                 $pc=$data['Children'][0] ?? null;
@@ -100,7 +111,7 @@ trait HWInventory
                 if ($manual) { $failed[]=$key; }
             }
         }
-        if ($failed && $message==='') { $message='Keine Libre-Sensordaten von '.implode(', ',$failed); }
+        if ($failed && $message==='') { $message='Keine '.$source.'-Sensordaten von '.implode(', ',$failed); }
         return $found;
     }
 }

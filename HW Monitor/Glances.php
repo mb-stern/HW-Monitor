@@ -1,0 +1,105 @@
+<?php
+
+require_once __DIR__.'/GlancesApi.php';
+
+trait HWGlances
+{
+    use HWGlancesApi;
+
+    private function updateGlances(): bool
+    {
+        $this->RegisterVariableBoolean('Available','Messung erfolgreich','',0);
+        try {
+            [$api,$data]=$this->glancesData(trim($this->ReadPropertyString('IPAddress')),
+                $this->ReadPropertyInteger('GlancesPort'),5,(int)$this->GetBuffer('GlancesAPI'));
+            $metrics=$this->glancesMetrics($data,$api);
+            $this->SetBuffer('GlancesAPI',(string)$api);
+            $this->SetBuffer('GlancesReadings',json_encode($metrics,JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        } catch (Throwable $e) {
+            $this->SetBuffer('GlancesReadings','');
+            $this->SetValue('Available',false);
+            return $this->publish([],$e instanceof RuntimeException ? $e->getMessage() : 'Glances-Daten ungültig');
+        }
+        return $this->publishSelection($metrics,$this->localSelection($metrics,'GlancesSensors'),'glances');
+    }
+
+    private function glancesMetrics(array $data,int $api): array
+    {
+        $out=[];
+        $add=static function(string $key,string $name,mixed $raw,string $unit='',float $divisor=1) use (&$out): void {
+            if (!is_numeric($raw) || !is_finite((float)$raw) || $divisor<=0) { return; }
+            $id=in_array($key,self::DEFAULT_LOCAL,true) ? $key : 'GL_'.substr(hash('sha256',$key),0,24);
+            $value=$key==='Uptime' ? (int)$raw : round((float)$raw/$divisor,3);
+            $out[$id]=compact('name','value','unit');
+        };
+        // API 4 returns lists directly, API 5 wraps them in a data object.
+        $items=static function(string $plugin) use ($data): array {
+            $rows=$data[$plugin]['data'] ?? $data[$plugin] ?? [];
+            return is_array($rows) ? array_filter($rows,'is_array') : [];
+        };
+        $add('CPU','CPU · Auslastung',$data['cpu']['total'],'%');
+        $add('RAM','RAM · Belegt',$data['mem']['percent'],'%');
+        $up=$data['uptime']['seconds'] ?? $data['uptime'] ?? null;
+        if (is_string($up) && preg_match('/^(?:(\d+) days?,\s*)?(\d+):(\d+):(\d+)$/D',trim($up),$m)) {
+            $up=(int)$m[1]*86400+(int)$m[2]*3600+(int)$m[3]*60+(int)$m[4];
+        }
+        $add('Uptime','System · Laufzeit',$up,'s');
+        foreach (['hostname'=>'Rechnername','hr_name'=>'Betriebssystem'] as $key=>$name) {
+            $value=$data['system'][$key] ?? '';
+            if (is_string($value) && $value!=='') { $out['GL_'.$key]=compact('name','value')+['unit'=>'']; }
+        }
+        foreach (['user'=>'Benutzer','system'=>'System','iowait'=>'I/O-Wartezeit','idle'=>'Leerlauf'] as $k=>$label) {
+            $add('cpu/'.$k,'CPU · '.$label,$data['cpu'][$k] ?? null,'%');
+        }
+        foreach ($items('percpu') as $i=>$core) {
+            $id=$core['cpu_number'] ?? $i;
+            $add('core/'.$id,'CPU · Kern '.$id,$core['total'] ?? null,'%');
+        }
+        foreach (['min1'=>1,'min5'=>5,'min15'=>15] as $k=>$min) {
+            $add('load/'.$k,'Last · '.$min.' min',$data['load'][$k] ?? null);
+        }
+        $add('processcount','Prozesse',$data['processcount']['total'] ?? null);
+        $space=static function(string $id,string $label,array $values) use ($add): void {
+            foreach (['total'=>'Gesamt','size'=>'Gesamt','used'=>'Belegt','available'=>'Verfügbar','free'=>'Frei','cached'=>'Cache'] as $k=>$name) {
+                $add($id.'/'.$k,$label.' · '.$name,$values[$k] ?? null,'GiB',1073741824);
+            }
+        };
+        $space('mem','RAM',$data['mem']);
+        if (is_array($data['memswap'] ?? null)) {
+            $space('swap','Swap',$data['memswap']);
+            $add('swap/percent','Swap · Belegt',$data['memswap']['percent'] ?? null,'%');
+        }
+        foreach ($items('fs') as $fs) {
+            $mount=$fs['mnt_point'] ?? $fs['device_name'] ?? '';
+            if (!is_string($mount) || $mount==='') { continue; }
+            $id='fs/'.$mount;
+            $label='Laufwerk '.$mount;
+            $system=$mount==='/' || strtoupper(rtrim($mount,'\\/'))==='C:';
+            $add($system ? 'Disk' : $id.'/percent',$label.' · Belegung',$fs['percent'] ?? null,'%');
+            $space($id,$label,$fs);
+        }
+        foreach (['diskio'=>'disk_name','network'=>'interface_name'] as $plugin=>$key) {
+            foreach ($items($plugin) as $row) {
+                $name=$row[$key] ?? '';
+                if (!is_string($name) || $name==='') { continue; }
+                $seconds=$api===5 ? 1 : (float)($row['time_since_update'] ?? 0);
+                $disk=$plugin==='diskio';
+                $keys=$disk ? ['read_bytes','write_bytes'] : ($api===5 ? ['bytes_recv','bytes_sent'] : ['rx','tx']);
+                $labels=$disk ? ['Lesen','Schreiben'] : ['Empfang','Senden'];
+                foreach ($keys as $i=>$field) {
+                    $add("$plugin/$name/$i",$name.' · '.$labels[$i],$row[$field] ?? null,'KiB/s',1024*$seconds);
+                }
+            }
+        }
+        $seen=[];
+        foreach ($items('sensors') as $sensor) {
+            $label=$sensor['label'] ?? '';
+            if (!is_string($label) || $label==='') { continue; }
+            $unit=(string)($sensor['unit'] ?? '');
+            $key='sensor/'.($sensor['type'] ?? '').'/'.$label;
+            $seen[$key]=($seen[$key] ?? 0)+1;
+            $add($key.'/'.$seen[$key],$label.($seen[$key]>1 ? ' #'.$seen[$key] : ''),$sensor['value'] ?? null,$unit==='C' ? '°C' : $unit);
+        }
+        return $out;
+    }
+}

@@ -2,6 +2,10 @@
 class IPSModuleStrict
 {
     public int $reloads=0;
+    public array $updates=[];
+    public function RegisterTimer(...$args){}
+    public function SetTimerInterval(...$args){}
+    public function UpdateFormField($field,$key,$value){$this->updates[$key]=$value;}
     public function ApplyChanges(): void {}
     public function ReloadForm(): void { $this->reloads++; }
     public int $InstanceID=12345;
@@ -31,10 +35,20 @@ function IPS_GetConfiguration($id){
     return json_encode(['DisplayName'=>$id===101?'Wohnzimmer':'','UpdateInterval'=>30,'Mode'=>$id===103?'linux':'libre','IPAddress'=>"192.168.1.$id",'DeviceMAC'=>'','Port'=>8085,'SSHPort'=>22]);
 }
 function HW_Snapshot($id){ return json_encode(['at'=>time(),'error'=>$id===101?'Keine Sensoren gewählt':'']); }
-function HW_LibreVersion($id){return '0.9.5 → Update 0.9.6';}
+function HW_LibreVersion($id){return '0.9.4';}
 function formFor($m){ return json_decode($m->GetConfigurationForm(),true,512,JSON_THROW_ON_ERROR); }
 $m = new class extends HWMonitorConfigurator {
     public array $calls=[];
+    protected function discoveryNetworks(): array {return [];}
+    protected function fetchGlances(string $url,float $timeout): string {return $this->responses[$url] ?? '';}
+    protected function queryBatch(array $requests): array {
+        $out=[];
+        foreach ($requests as $i=>[$ip,$mode,$api]) {
+            if ($mode==='libre') { $out[$i]=[200,$this->responses['192.168.1.10:8085']]; }
+            else { $out[$i]=$api===5 ? [404,''] : [200,'{"cpu":{"total":1},"mem":{"percent":2}}']; }
+        }
+        return $out;
+    }
     public array $responses=[];
     protected function localAddresses(): array {return ['192.168.1.10','127.0.0.1'];}
     protected function fetchLibre(string $ip,int $port,float $timeout): string {
@@ -84,3 +98,21 @@ $rows=formFor($m)['actions'][0]['values'];
 assert($m->calls===['192.168.1.10:8085','127.0.0.1:8085']);
 assert(end($rows)['address']==='127.0.0.1:8085');
 echo "Libre discovery OK\n";
+
+$m->responses['192.168.1.10:8085']=$sample;
+$m->props['LibreHosts']='';
+$m->props['GlancesHosts']='192.168.1.101:61208,192.168.1.101:61210';
+foreach ([61208,61210] as $p) {
+    $m->responses["http://192.168.1.101:$p/api/5/all"]='{"cpu":{"total":0},"mem":{"percent":50},"system":{"hostname":"DELL"}}';
+}
+$m->buffers['SearchQueue']='["192.168.1.101","192.168.1.115"]';
+$m->RequestAction('Discover',0);
+$rows=json_decode($m->updates['values'],true);
+$addresses=array_column($rows,'address');
+assert(count(array_keys($addresses,'192.168.1.101:8085'))===1);
+assert(count(array_keys($addresses,'192.168.1.101:61208'))===1);
+assert(in_array('192.168.1.115:8085',$addresses,true) && in_array('192.168.1.115:61208',$addresses,true));
+assert($rows[array_search('192.168.1.101:61210',$addresses)]['create']['configuration']===
+    ['Mode'=>'glances','IPAddress'=>'192.168.1.101','GlancesPort'=>61210]);
+assert(substr_count(json_encode(formFor($m)),'"download"')===4);
+echo "Glances and parallel discovery OK\n";
