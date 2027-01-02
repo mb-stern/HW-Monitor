@@ -21,7 +21,7 @@ Auf dem Pi die lokale Instanz **Symcon-Server** verwenden. Der optionale [PHP-Te
 3. Für Glances unter **Installation und Downloads** das passende Skript auf dem Ziel ausführen. Als einzige Netzwerkangabe die private IPv4-Adresse des Symcon-Servers eingeben. Den Konfigurator anschließend erneut öffnen.
 4. In der Liste den gefundenen Rechner auswählen, **Erstellen** und die Sensoren in der Instanz aktivieren. Das Modul fragt standardmäßig alle 30 Sekunden ab. Für eine sofortige Messung **Jetzt aktualisieren** verwenden.
 
-Die Hintergrundsuche prüft mit PHP-cURL die Standardports 8085 (Libre) und 61208 (Glances) im direkt angeschlossenen privaten IPv4-Netz, je Schnittstelle höchstens das eigene /24. Einige Sekunden warten. Nur gültige Messdaten ergeben einen Treffer. Derselbe Rechner kann als **Lokal**, **Libre** und **Glances** gleichzeitig erscheinen. Bereits erstellte Instanzen bleiben bei einem Ausfall sichtbar.
+Die Hintergrundsuche prüft mit PHP-cURL die Standardports 8085 (Libre) und 61208 (Glances) im direkt angeschlossenen privaten IPv4-Netz, je Schnittstelle höchstens das eigene /24. Einige Sekunden warten. Nur gültige Messdaten ergeben einen Treffer. Die Rechnerliste blendet 127.0.0.1 aus. Derselbe Rechner kann als **Lokal**, **Libre** und **Glances** gleichzeitig erscheinen. Bereits erstellte Instanzen bleiben bei einem Ausfall sichtbar.
 
 Für andere Ports oder Netze eine **HW Monitor**-Instanz direkt anlegen und dort Quelle, Adresse und Port festlegen. Bereits gespeicherte Suchadressen bleiben erhalten. HTTP nur im vertrauenswürdigen LAN verwenden.
 

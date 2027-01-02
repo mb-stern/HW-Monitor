@@ -95,8 +95,16 @@ $m->props['LibreHosts']='1.1.1.1,192.168.1.22:65536';
 $m->calls=[];
 $m->responses=['127.0.0.1:8085'=>$sample];
 $rows=formFor($m)['actions'][0]['values'];
-assert($m->calls===['192.168.1.10:8085','127.0.0.1:8085']);
-assert(end($rows)['address']==='127.0.0.1:8085');
+assert($m->calls===['192.168.1.10:8085']);
+assert(!in_array('127.0.0.1:8085',array_column($rows,'address'),true));
+$m->props['GlancesHosts']='127.0.0.1';
+foreach (['127.0.0.1','192.168.1.10'] as $host) {
+    $m->responses["http://$host:61208/api/5/all"]='{"cpu":{"total":1},"mem":{"percent":2}}';
+}
+$m->buffers['Servers']='{"glances":{"127.0.0.1:61208":{"host":"127.0.0.1","port":61208}}}';
+$addresses=array_column(formFor($m)['actions'][0]['values'],'address');
+assert(!in_array('127.0.0.1:61208',$addresses,true));
+assert(in_array('192.168.1.10:61208',$addresses,true));
 echo "Libre discovery OK\n";
 
 $m->responses['192.168.1.10:8085']=$sample;

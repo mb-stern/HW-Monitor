@@ -29,7 +29,6 @@ trait HWInventory
                 }
             } catch (Throwable $e) { $this->SendDebug('Netzwerk',$e->getMessage(),0); }
         }
-        $ips[]='127.0.0.1';
         return array_unique($ips);
     }
 
@@ -64,7 +63,7 @@ trait HWInventory
     {
         $glances=$source==='Glances';
         $default=$glances ? 61208 : 8085;
-        $locals=$this->localAddresses();
+        $locals=array_unique(array_merge($this->localAddresses(),array_keys($this->discoveryNetworks())));
         $found=$targets=$failed=$seenLocal=[];
         foreach (array_keys($existing) as $address) {
             [$host,$port]=array_pad(explode(':',$address,2),2,'');

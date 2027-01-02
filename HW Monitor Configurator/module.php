@@ -75,6 +75,8 @@ class HWMonitorConfigurator extends IPSModuleStrict
         $existing = [];
         $ignored = preg_split('/[,;\s]+/',strtolower($this->ReadPropertyString('Ignore')),-1,PREG_SPLIT_NO_EMPTY);
 
+        $ignored[]='127.0.0.1';
+
         $row = static function(string $name,array $cfg,int $id,string $status,string $custom=""): array {
             $address = $cfg['IPAddress'] ?? '';
             if ($address !== '') { $address .= ':'.($cfg['GlancesPort'] ?? $cfg['Port']); }
