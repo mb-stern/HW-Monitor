@@ -133,3 +133,25 @@ assert(!str_contains(json_encode($items),'0.9.4'));
 assert($rows[array_search('192.168.1.101:61210',$addresses)]['create']['name']==='Dell · Glances');
 assert($rows[array_search('192.168.1.115:8085',$addresses)]['create']['name']==='Server · Libre');
 echo "Glances and parallel discovery OK\n";
+
+// A running search can gain or lose a Libre version while the form stays open.
+$GLOBALS['reloadTest']=[26524];
+$m->responses=[];
+$m->props['GlancesHosts']='';
+$m->buffers['Servers']='[]';
+$schema=formFor($m)['actions'][0]['columns'];
+assert(array_column($schema,'name')===['display','kind','address','state']);
+foreach ([true,false] as $visible) {
+    $m->responses['192.168.1.10:8085']=$visible
+        ? json_encode(['Version'=>'0.9.6']+json_decode($sample,true)) : '{}';
+    $m->updates=[];
+    $m->buffers['SearchQueue']='["192.168.1.115"]';
+    $m->RequestAction('Discover',0);
+    assert(!isset($m->updates['columns']));
+    assert(formFor($m)['actions'][0]['columns']===$schema);
+    $kinds=array_column(json_decode($m->updates['values'],true),'kind');
+    assert(in_array('Libre 0.9.6',$kinds,true)===$visible);
+}
+$GLOBALS['reloadTest']=[26524,101];
+assert(formFor($m)['actions'][0]['columns']===$schema);
+echo "Stable configurator columns OK\n";

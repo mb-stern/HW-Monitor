@@ -128,7 +128,7 @@ trait HWDiscovery
         $this->SetBuffer('Servers',json_encode($found));
         $this->SetBuffer('SearchStarted',(string)time());
         $form=json_decode($this->buildForm(false),true);
-        foreach (['columns','values','rowCount'] as $key) {
+        foreach (['values','rowCount'] as $key) {
             $value=$form['actions'][0][$key];
             $this->UpdateFormField('Devices',$key,is_array($value) ? json_encode($value) : $value);
         }

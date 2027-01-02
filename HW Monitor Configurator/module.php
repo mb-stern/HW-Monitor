@@ -168,8 +168,13 @@ class HWMonitorConfigurator extends IPSModuleStrict
             ['name'=>'address','caption'=>'Adresse','width'=>'170px'],
             ['name'=>'state','caption'=>'Status','width'=>'215px'],
         ];
-        if (array_filter(array_column($computers,'version'))) {
-            $columns[]=['name'=>'version','caption'=>'Libre-Version','width'=>'210px'];
+        // Keep the table schema stable when Libre appears during background discovery.
+        foreach ($computers as $index=>$computer) {
+            $version=$computer['version'] ?? '';
+            if ($version!=='' && $version!=='Unbekannt') {
+                $computers[$index]['kind'].=' '.$version;
+            }
+            unset($computers[$index]['version']);
         }
         return json_encode(['elements'=>[
             ['type'=>'ExpansionPanel','caption'=>'Installation und Downloads','expanded'=>false,'items'=>[
