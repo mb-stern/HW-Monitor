@@ -15,7 +15,7 @@ $runner = Join-Path $dir 'metrics.py'
 $base = Join-Path $env:ProgramFiles 'Python312\python.exe'
 $task = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
 if (!$task -and (Get-NetTCPConnection -LocalPort 61208,61218 -State Listen -ErrorAction SilentlyContinue)) {
-    throw 'Port 61208 oder 61218 belegt. Laufendes Glances direkt in Symcon eintragen.'
+    throw 'Port 61208 oder 61218 belegt. Bei laufendem Glances den Konfigurator aktualisieren.'
 }
 Write-Host 'Glances wird eingerichtet. Das kann mehrere Minuten dauern.'
 if (!(Test-Path -LiteralPath $python)) {
@@ -96,7 +96,7 @@ for ($i=0; $i -lt 30; $i++) {
     try {
         $data = Invoke-RestMethod 'http://127.0.0.1:61208/api/5/all' -TimeoutSec 4
         if ($null -ne $data.cpu.total -and $null -ne $data.mem.percent) {
-            Write-Host 'Glances laeuft. Im Konfigurator unter Glances die passende Ziel-IP eintragen:'
+            Write-Host 'Glances laeuft. Konfigurator aktualisieren. Ziel-IP:'
             Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress }
             return
         }

@@ -161,15 +161,6 @@ class HWMonitorConfigurator extends IPSModuleStrict
             $columns[]=['name'=>'version','caption'=>'Libre-Version','width'=>'210px'];
         }
         return json_encode(['elements'=>[
-            ['type'=>'ExpansionPanel','caption'=>'Libre Hardware Monitor','expanded'=>false,'items'=>[
-                ['type'=>'Label','caption'=>'Webserver unter Options → Remote Web Server starten.'],
-                ['type'=>'ValidationTextBox','name'=>'LibreHosts','caption'=>'Weitere Rechner (IP oder IP:Port, mit Komma trennen)','width'=>'100%'],
-                ['type'=>'Label','caption'=>'Automatische Suche auf Port 8085.']
-            ]],
-            ['type'=>'ExpansionPanel','caption'=>'Glances','expanded'=>false,'items'=>[
-                ['type'=>'ValidationTextBox','name'=>'GlancesHosts','caption'=>'Rechner-IP oder IP:Port (Standard 61208), mit Komma trennen','width'=>'100%'],
-                ['type'=>'Label','caption'=>'Nur bei Bedarf die Ziel-IP eintragen und übernehmen.']
-            ]],
             ['type'=>'ExpansionPanel','caption'=>'Installation und Downloads','expanded'=>false,'items'=>[
                 ['type'=>'Label','caption'=>'Libre 0.9.4 erkennt auch RAID-Laufwerke am HPE S100i. Defender-Sperren beibehalten.'],
                 ['type'=>'Button','caption'=>'Windows · Libre 0.9.4 (ZIP)','link'=>true,'onClick'=>'echo "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.4/LibreHardwareMonitor-net472.zip";'],

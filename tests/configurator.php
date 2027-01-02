@@ -114,5 +114,7 @@ assert(count(array_keys($addresses,'192.168.1.101:61208'))===1);
 assert(in_array('192.168.1.115:8085',$addresses,true) && in_array('192.168.1.115:61208',$addresses,true));
 assert($rows[array_search('192.168.1.101:61210',$addresses)]['create']['configuration']===
     ['Mode'=>'glances','IPAddress'=>'192.168.1.101','GlancesPort'=>61210]);
+assert(array_column(formFor($m)['elements'],'caption')[0]==='Installation und Downloads');
+assert(!preg_match('/LibreHosts|GlancesHosts/',json_encode(formFor($m))));
 assert(substr_count(json_encode(formFor($m)),'"download"')===4);
 echo "Glances and parallel discovery OK\n";

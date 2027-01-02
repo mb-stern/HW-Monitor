@@ -6,7 +6,7 @@ dir=/opt/hwmonitor-glances
 python=/usr/bin/python3
 unit=/etc/systemd/system/hwmonitor-glances.service
 if [ ! -f "$unit" ] && ss -ltnH | grep -E ':(61208|61218) ' >/dev/null; then
-    echo 'Port belegt. Vorhandenes Glances direkt in Symcon eintragen.'
+    echo 'Port belegt. Bei laufendem Glances den Konfigurator aktualisieren.'
     exit 1
 fi
 read -r -p "IPv4 des Symcon-Servers: " peer
@@ -102,7 +102,7 @@ for _ in range(40):
         if data['cpu']['total'] is not None and data['mem']['percent'] is not None:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.connect((sys.argv[1], 61208))
-                print('Glances laeuft. Im Konfigurator unter Glances eintragen:', s.getsockname()[0])
+                print('Glances laeuft. Konfigurator aktualisieren. Ziel-IP:', s.getsockname()[0])
             break
     except (OSError, ValueError, KeyError, TypeError):
         pass

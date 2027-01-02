@@ -27,7 +27,7 @@ Libre 0.9.4 verwendet zur [CPU-Erkennung](https://github.com/LibreHardwareMonito
 
 Die Hintergrundsuche prüft mit PHP-cURL die Standardports 8085 (Libre) und 61208 (Glances) im direkt angeschlossenen privaten IPv4-Netz, je Schnittstelle höchstens das eigene /24. Einige Sekunden warten. Nur gültige Messdaten ergeben einen Treffer. Derselbe Rechner kann als **Lokal**, **Libre** und **Glances** gleichzeitig erscheinen. Bereits erstellte Instanzen bleiben bei einem Ausfall sichtbar.
 
-Bei abweichendem Port, anderem Netz oder fehlendem cURL unter **Libre Hardware Monitor** oder **Glances** die Ziel-IP oder `IP:Port` eintragen und übernehmen. Mehrere Ziele mit Komma trennen. HTTP nur im vertrauenswürdigen LAN verwenden.
+Für andere Ports oder Netze eine **HW Monitor**-Instanz direkt anlegen und dort Quelle, Adresse und Port festlegen. Bereits gespeicherte Suchadressen bleiben erhalten. HTTP nur im vertrauenswürdigen LAN verwenden.
 
 ## Glances installieren
 
